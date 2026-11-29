@@ -185,6 +185,27 @@
       { count: 10, muffin: 2 },
       { count: 15, muffin: 1 },
     ],
+    /* ---------- Tăng tốc mua đồ (v1.16) ---------- */
+    // Heo Đất: ghim 1 món muốn mua. Trong lúc nuôi, mỗi lần gửi Kho được thêm 30% (làm tròn xuống).
+    // Kho đủ giá món (hoặc mua món đó, hoặc ứng trước) thì Heo Đất xong, giữ thưởng. Huỷ thì Kho bị trừ lại phần thưởng.
+    HEO: { BONUS_PCT: 30 },
+    // Đang nuôi Heo Đất hoặc đang nợ: giới hạn đổi phút giải trí còn một nửa (làm tròn xuống bội số 5): 60/65/75.
+    // Ứng Trước: Kho từ nửa giá món trở lên thì nhận món ngay, phần thiếu thành nợ (lãi tính 1 lần lúc ứng).
+    LOAN: {
+      MIN_KHO_RATIO: 0.5,
+      TERMS: [ // tự chọn kỳ hạn
+        { days: 7, pct: 1.5 },
+        { days: 14, pct: 3 },
+        { days: 30, pct: 6 },
+      ],
+      REPAY_SHARE: 0.5,     // 50% Muffin kiếm được tự trả nợ
+      LATE_PCT_PER_WEEK: 5, // quá hạn: mỗi tuần (tính cả tuần chưa trọn) cộng thêm 5% khoản nợ ban đầu
+      BAN_DAYS: 60,         // trả xong mà trễ hạn: 60 ngày sau mới được ứng lại
+    },
+    // Tuần Cày: đặt cọc 30 Muffin, 7 ngày liền học ở nhà 12 phút = 1 Muffin.
+    // Ngày nào cũng học ở nhà đủ 150 phút thì cuối tuần nhận lại cọc + thưởng 30; hụt 1 ngày thì mất cọc.
+    SPRINT: { DAYS: 7, DEPOSIT: 30, BONUS: 30, MIN_HOME: 150, HOME_RATE: 12 },
+
     // Kho nhiệm vụ: tối đa 300 nhiệm vụ.
     TASK_BANK_MAX: 300,
     // Giữ tối đa bấy nhiêu bản ghi nhật ký (cũ hơn thì không hoàn tác được nữa).
@@ -289,6 +310,10 @@
       habits: [],      // [{ id, name, createdAt, done: ['YYYY-MM-DD'], anchor, claims: [] }]
       goalDays: {},    // Mục tiêu theo ngày: { 'YYYY-MM-DD': [{ id, text, done }] }
       tasks: [],       // Kho nhiệm vụ: [{ id, text }]
+      heo: null,       // Heo Đất: { id, item, start, bonus }
+      loan: null,      // Ứng Trước: { id, item, fromKho, short, pct, days, start, due, total, paid, earned }
+      sprint: null,    // Tuần Cày: { id, start, end, acc }
+      credit: { discount: false, banUntil: null }, // trả nợ đúng hạn → lần sau lãi giảm 1 bậc; trễ → cấm ứng tới banUntil
       log: [],
       settings: { streakMin: RULES.STREAK_MIN_MINUTES, streakMinHist: [] },
       meta: { lastExport: null, setupDone: false, welcomeDismissed: false, lastFunApp: null },
@@ -379,13 +404,17 @@
     const forDate = ctx.date || today;
     if (forDate !== today && forDate !== lateYesterday(ctx.now)) return fail('Chỉ ghi cho hôm qua được từ 0h tới trước ' + RULES.LATE_LOG_HOURS + 'h sáng.');
     const s = clone(state);
-    const rate = RULES.MINUTES_PER_MUFFIN[cat];
-    const before = s.acc[cat];
-    const gained = Math.floor((before + minutes) / rate) - Math.floor(before / rate);
-    s.acc[cat] = before + minutes;
-    s.muffin += gained;
     const entry = baseEntry('log', ctx);
     if (forDate !== today) { entry.date = forDate; entry.late = 1; }
+    // Tuần Cày: phút ở nhà trong 7 ngày cày dùng bộ đếm riêng với tỷ lệ 12 phút
+    const sp = s.sprint;
+    const inSprint = cat === 'home' && sp && entry.date >= sp.start && entry.date <= sp.end;
+    const rate = inSprint ? RULES.SPRINT.HOME_RATE : RULES.MINUTES_PER_MUFFIN[cat];
+    const before = inSprint ? sp.acc : s.acc[cat];
+    const gained = Math.floor((before + minutes) / rate) - Math.floor(before / rate);
+    if (inSprint) { sp.acc = before + minutes; entry.sprint = sp.id; } else s.acc[cat] = before + minutes;
+    entry.loanPay = 0;
+    earn(s, gained, entry, entry.date);
     const day = ensureDay(s, entry.date);
     let boxGained = 0;
     if (cat === 'home') {
@@ -406,6 +435,12 @@
     const s = clone(state);
     s.muffin -= amount; s.kho += amount;
     const entry = baseEntry('deposit', ctx); entry.amount = amount;
+    // Heo Đất: thưởng thêm 30% khi gửi; Kho đủ giá món thì Heo Đất xong
+    if (s.heo) {
+      const bonus = Math.floor(amount * RULES.HEO.BONUS_PCT / 100);
+      if (bonus > 0) { s.kho += bonus; s.heo.bonus += bonus; entry.bonus = bonus; entry.heoId = s.heo.id; }
+      if (s.kho >= ITEM[s.heo.item].price) { entry.heoDone = clone(s.heo); s.heo = null; }
+    }
     const day = ensureDay(s, entry.date);
     day.deposited = (day.deposited || 0) + amount;
     pushLog(s, entry);
@@ -415,19 +450,24 @@
   // Tình trạng đổi phút giải trí trong ngày: đã gửi Kho bao nhiêu, đã đổi bao nhiêu phút, còn đổi được bao nhiêu
   function funConvertInfo(state, today) {
     const day = state.days[today] || {};
-    const deposited = day.deposited || 0;
+    // Muffin trả nợ trong ngày cũng tính là đã gửi Kho
+    const deposited = (day.deposited || 0) + (day.loanPaid || 0);
     const converted = day.conv || 0;
-    const tiers = RULES.KHO_TIERS;
+    const half = !!(state.heo || state.loan); // Heo Đất / đang nợ: giới hạn còn một nửa
+    const cap = (m) => half ? Math.floor(m / 10) * 5 : m;
+    const tiers = RULES.KHO_TIERS.map((x) => ({ kho: x.kho, maxMin: cap(x.maxMin) }));
     const reached = tiers.filter((x) => deposited >= x.kho);
     const tier = reached.length ? reached[reached.length - 1] : null; // mốc cao nhất đã đạt
     const next = tiers.find((x) => deposited < x.kho) || null;        // mốc kế tiếp chưa đạt
     const maxMin = tier ? tier.maxMin : tiers[0].maxMin;
     const leftMin = Math.max(0, maxMin - converted);
     const per = RULES.FUN_MINUTES_PER_MUFFIN;
+    const li = state.loan ? loanInfo(state, today) : null;
     return {
       deposited: deposited, needKho: RULES.DAILY_KHO_MIN, khoOk: deposited >= RULES.DAILY_KHO_MIN,
       tier: tier, next: next, goalKho: next ? next.kho : tiers[tiers.length - 1].kho, // goalKho: mốc đang nhắm tới (hết mốc thì là mốc cuối)
-      converted: converted, maxMin: maxMin, leftMin: leftMin,
+      converted: converted, maxMin: maxMin, leftMin: leftMin, half: half,
+      lateLock: !!(li && li.overdue), // nợ quá hạn: khoá đổi phút
       maxMuffin: Math.min(state.muffin, Math.floor(leftMin / per)), // số Muffin còn đổi được hôm nay
     };
   }
@@ -436,6 +476,7 @@
   function convertFun(state, amount, ctx) {
     if (!Number.isInteger(amount) || amount <= 0) return fail('Số Muffin phải là số nguyên dương.');
     const info = funConvertInfo(state, dateKey(ctx.now));
+    if (info.lateLock) return fail('Nợ đã quá hạn: khoá đổi phút giải trí tới khi trả xong.');
     if (!info.khoOk) return fail('Hôm nay cần gửi đủ ' + info.needKho + ' Muffin vào Kho trước khi đổi phút (đã gửi ' + info.deposited + '/' + info.needKho + ').');
     if (amount > state.muffin) return fail('Bạn chỉ có ' + state.muffin + ' Muffin thường (Muffin trong Kho không đổi ra phút được).');
     const minutes = amount * RULES.FUN_MINUTES_PER_MUFFIN;
@@ -474,6 +515,7 @@
     s.inventory[itemId] = (s.inventory[itemId] || 0) + 1;
     const entry = baseEntry('buy', ctx);
     entry.item = itemId; entry.fromKho = p.fromKho; entry.fromMuffin = p.fromMuffin;
+    if (s.heo && s.heo.item === itemId) { entry.heoDone = clone(s.heo); s.heo = null; } // mua đúng món đang nuôi Heo Đất
     ensureDay(s, entry.date).spent += it.price;
     pushLog(s, entry);
     return ok(s, entry);
@@ -528,6 +570,208 @@
     return { total: list.reduce((n, x) => n + x.minutes, 0), list: list };
   }
 
+  /* ================================================================
+   * TĂNG TỐC MUA ĐỒ: Heo Đất, Ứng Trước, Tuần Cày
+   * ================================================================ */
+
+  // Cộng Muffin kiếm được. Đang nợ thì 50% tự trả nợ (đếm cộng dồn để số lẻ không bị mất).
+  // Ghi vào entry: loanId, loanPay. Trả hết nợ thì đóng khoản nợ.
+  function earn(s, amount, entry, date) {
+    if (!(amount > 0)) return 0;
+    const L = s.loan;
+    let pay = 0;
+    if (L) {
+      const share = RULES.LOAN.REPAY_SHARE;
+      const before = Math.floor(L.earned * share);
+      L.earned += amount;
+      pay = Math.min(Math.floor(L.earned * share) - before, loanOwed(L, date));
+      L.paid += pay;
+      entry.loanId = L.id; entry.loanPay = pay;
+      if (pay) { const d = ensureDay(s, date); d.loanPaid = (d.loanPaid || 0) + pay; }
+      if (loanOwed(L, date) <= 0) closeLoan(s, date, entry);
+    }
+    s.muffin += amount - pay;
+    return pay;
+  }
+  // Trừ lại Muffin đã kiếm (hoàn tác). Trả về thông báo lỗi hoặc null.
+  function unearn(s, amount, e) {
+    const pay = e.loanPay || 0;
+    const L = s.loan && s.loan.id === e.loanId ? s.loan : null;
+    if (pay && !L) return 'Một phần Muffin này đã dùng trả xong khoản nợ, không hoàn tác được.';
+    const keep = Math.max(0, amount - pay);
+    if (s.muffin < keep) return 'Cần trừ lại ' + keep + ' Muffin thường nhưng chỉ còn ' + s.muffin + ' (đã tiêu hoặc gửi Kho).';
+    if (L) {
+      L.earned = Math.max(0, L.earned - amount);
+      L.paid = Math.max(0, L.paid - pay);
+      if (pay) clampDown(ensureDay(s, e.date), 'loanPaid', pay);
+    }
+    s.muffin -= keep;
+    return null;
+  }
+
+  /* ---------- Heo Đất ---------- */
+  function startHeo(state, itemId, ctx) {
+    const it = ITEM[itemId];
+    if (!it) return fail('Không có món này.');
+    if (state.heo) return fail('Đang nuôi Heo Đất cho "' + ITEM[state.heo.item].name + '".');
+    if (state.loan) return fail('Đang nợ: trả xong nợ mới nuôi Heo Đất được.');
+    if (state.kho >= it.price) return fail('Kho đã đủ mua "' + it.name + '" rồi.');
+    const s = clone(state);
+    const entry = baseEntry('heoStart', ctx); entry.item = itemId;
+    s.heo = { id: entry.id, item: itemId, start: entry.date, bonus: 0 };
+    pushLog(s, entry);
+    return ok(s, entry);
+  }
+  function cancelHeo(state, ctx) {
+    if (!state.heo) return fail('Không có Heo Đất nào.');
+    const s = clone(state);
+    const take = Math.min(s.kho, s.heo.bonus);
+    const entry = baseEntry('heoCancel', ctx); entry.heo = clone(s.heo); entry.take = take;
+    s.kho -= take; s.heo = null;
+    pushLog(s, entry);
+    return ok(s, entry);
+  }
+  // { item, price, kho, need, bonus, pct } hoặc null
+  function heoInfo(state) {
+    const h = state.heo;
+    if (!h) return null;
+    const it = ITEM[h.item];
+    return { id: h.id, item: h.item, name: it.name, price: it.price, kho: state.kho, need: Math.max(0, it.price - state.kho), bonus: h.bonus, start: h.start, pct: RULES.HEO.BONUS_PCT };
+  }
+
+  /* ---------- Ứng Trước ---------- */
+  // Phạt quá hạn: mỗi tuần (kể cả tuần chưa trọn) +5% khoản nợ ban đầu
+  function loanPenalty(L, date) {
+    const over = daysBetween(L.due, date);
+    if (over <= 0) return 0;
+    return Math.ceil(L.total * RULES.LOAN.LATE_PCT_PER_WEEK / 100) * Math.ceil(over / 7);
+  }
+  function loanOwed(L, date) { return Math.max(0, L.total + loanPenalty(L, date) - L.paid); }
+  // Lãi của kỳ hạn thứ i (đã tính giảm 1 bậc nếu lần trước trả đúng hạn)
+  function loanPct(state, i) {
+    const T = RULES.LOAN.TERMS;
+    if (!(state.credit && state.credit.discount)) return T[i].pct;
+    return i > 0 ? T[i - 1].pct : 0;
+  }
+  // Tình trạng ứng trước một món: { can, reason, short, minKho, terms:[{days, pct, interest, total, due}] }
+  function loanQuote(state, itemId, today) {
+    const it = ITEM[itemId];
+    const minKho = Math.ceil(it.price * RULES.LOAN.MIN_KHO_RATIO);
+    const short = Math.max(0, it.price - state.kho);
+    const ban = state.credit && state.credit.banUntil && today < state.credit.banUntil ? state.credit.banUntil : null;
+    let reason = null;
+    if (state.loan) reason = 'Đang có một khoản nợ, trả xong mới ứng tiếp được.';
+    else if (ban) reason = 'Lần trước trả trễ hạn: tới ' + ban.slice(8, 10) + '/' + ban.slice(5, 7) + ' mới được ứng lại.';
+    else if (state.kho >= it.price) reason = 'Kho đã đủ mua món này rồi.';
+    else if (state.kho < minKho) reason = 'Kho cần từ ' + minKho + ' (nửa giá) mới ứng trước được, còn thiếu ' + (minKho - state.kho) + '.';
+    const terms = RULES.LOAN.TERMS.map((t, i) => {
+      const pct = loanPct(state, i);
+      const interest = Math.ceil(short * pct / 100);
+      return { days: t.days, pct: pct, interest: interest, total: short + interest, due: addDays(today, t.days) };
+    });
+    return { can: !reason, reason: reason, short: short, minKho: minKho, price: it.price, terms: terms, discount: !!(state.credit && state.credit.discount) };
+  }
+  function takeLoan(state, itemId, termIdx, ctx) {
+    if (!ITEM[itemId]) return fail('Không có món này.');
+    const today = dateKey(ctx.now);
+    const q = loanQuote(state, itemId, today);
+    if (!q.can) return fail(q.reason);
+    const t = q.terms[termIdx];
+    if (!t) return fail('Hãy chọn kỳ hạn.');
+    const s = clone(state);
+    const entry = baseEntry('loan', ctx);
+    entry.item = itemId; entry.fromKho = s.kho; entry.credit = clone(s.credit || {});
+    if (s.heo) { entry.heoDone = clone(s.heo); s.heo = null; } // Kho dùng hết cho món này nên Heo Đất xong
+    s.loan = { id: entry.id, item: itemId, fromKho: s.kho, short: q.short, pct: t.pct, days: t.days, start: today, due: t.due, total: t.total, paid: 0, earned: 0 };
+    entry.total = t.total; entry.due = t.due; entry.days = t.days; entry.pct = t.pct;
+    s.credit = { discount: false, banUntil: (s.credit && s.credit.banUntil) || null };
+    s.kho = 0;
+    s.inventory[itemId] = (s.inventory[itemId] || 0) + 1;
+    ensureDay(s, today).spent += entry.fromKho;
+    pushLog(s, entry);
+    return ok(s, entry);
+  }
+  // Trả thêm bằng Muffin thường
+  function payLoan(state, amount, ctx) {
+    if (!state.loan) return fail('Không có khoản nợ nào.');
+    if (!Number.isInteger(amount) || amount <= 0) return fail('Số Muffin phải là số nguyên dương.');
+    if (amount > state.muffin) return fail('Bạn chỉ có ' + state.muffin + ' Muffin thường.');
+    const today = dateKey(ctx.now);
+    const owe = loanOwed(state.loan, today);
+    if (amount > owe) return fail('Chỉ còn nợ ' + owe + ' Muffin.');
+    const s = clone(state);
+    const entry = baseEntry('loanPay', ctx); entry.amount = amount; entry.loanId = s.loan.id;
+    s.muffin -= amount; s.loan.paid += amount;
+    const d = ensureDay(s, today); d.loanPaid = (d.loanPaid || 0) + amount;
+    if (loanOwed(s.loan, today) <= 0) closeLoan(s, today, entry);
+    pushLog(s, entry);
+    return ok(s, entry);
+  }
+  // Trả xong: đúng hạn → lần sau giảm lãi 1 bậc; trễ → cấm ứng BAN_DAYS ngày
+  function closeLoan(s, date, entry) {
+    const onTime = date <= s.loan.due;
+    entry.loanClosed = { item: s.loan.item, onTime: onTime };
+    s.credit = onTime ? { discount: true, banUntil: (s.credit && s.credit.banUntil) || null } : { discount: false, banUntil: addDays(date, RULES.LOAN.BAN_DAYS) };
+    s.loan = null;
+  }
+  // { item, name, total, penalty, paid, owed, due, daysLeft, overdue, pct, days, start }
+  function loanInfo(state, today) {
+    const L = state.loan;
+    if (!L) return null;
+    const pen = loanPenalty(L, today);
+    const owed = loanOwed(L, today);
+    return { id: L.id, item: L.item, name: ITEM[L.item].name, total: L.total, penalty: pen, paid: L.paid, owed: owed, due: L.due, start: L.start,
+      daysLeft: daysBetween(today, L.due), overdue: today > L.due && owed > 0, pct: L.pct, days: L.days };
+  }
+
+  /* ---------- Tuần Cày ---------- */
+  function startSprint(state, ctx) {
+    const S = RULES.SPRINT;
+    if (state.sprint) return fail('Đang có Tuần Cày rồi.');
+    if (state.muffin < S.DEPOSIT) return fail('Cần ' + S.DEPOSIT + ' Muffin thường để đặt cọc (đang có ' + state.muffin + ').');
+    const s = clone(state);
+    const entry = baseEntry('sprintStart', ctx);
+    s.muffin -= S.DEPOSIT;
+    s.sprint = { id: entry.id, start: entry.date, end: addDays(entry.date, S.DAYS - 1), acc: 0 };
+    pushLog(s, entry);
+    return ok(s, entry);
+  }
+  // { start, end, idx (ngày thứ mấy, 1..7), days:[{date, home, status: ok|miss|today|future}], failed, finished, allOk }
+  function sprintInfo(state, today) {
+    const sp = state.sprint;
+    if (!sp) return null;
+    const S = RULES.SPRINT;
+    const days = [];
+    for (let i = 0; i < S.DAYS; i++) {
+      const d = addDays(sp.start, i);
+      const home = (state.days[d] && state.days[d].home) || 0;
+      const status = home >= S.MIN_HOME ? 'ok' : d < today ? 'miss' : d === today ? 'today' : 'future';
+      days.push({ date: d, home: home, status: status });
+    }
+    const failed = days.some((x) => x.status === 'miss');
+    return { id: sp.id, start: sp.start, end: sp.end, idx: Math.min(S.DAYS, daysBetween(sp.start, today) + 1), days: days,
+      failed: failed, finished: today > sp.end, allOk: days.every((x) => x.status === 'ok'), min: S.MIN_HOME, deposit: S.DEPOSIT, bonus: S.BONUS };
+  }
+  // Hết 7 ngày thì nhận kết quả: đủ cả 7 ngày → nhận lại cọc + thưởng; hụt → mất cọc
+  function claimSprint(state, ctx) {
+    const S = RULES.SPRINT;
+    const today = dateKey(ctx.now);
+    const si = sprintInfo(state, today);
+    if (!si) return fail('Không có Tuần Cày nào.');
+    if (!si.finished) return fail('Tuần Cày chưa hết, tới ' + si.end.slice(8, 10) + '/' + si.end.slice(5, 7) + ' mới xong.');
+    const s = clone(state);
+    const entry = baseEntry('sprintEnd', ctx);
+    entry.sprint = clone(s.sprint); entry.win = si.allOk ? 1 : 0;
+    s.sprint = null;
+    if (si.allOk) {
+      s.muffin += S.DEPOSIT; // trả lại cọc
+      ensureDay(s, today).earned += S.BONUS;
+      earn(s, S.BONUS, entry, today);
+    }
+    pushLog(s, entry);
+    return ok(s, entry);
+  }
+
   /* ---------- Hộp Huyền Thoại ---------- */
   // Hộp tính theo từng ngày: đủ HOME_MINUTES_PER_DAY phút ở nhà trong ngày `today` và chưa mở hôm đó.
   function boxInfo(state, today) {
@@ -565,9 +809,10 @@
     if (!bi.ready) return fail('Học ở nhà đủ ' + bi.per + ' phút hôm nay mới mở được hộp (còn ' + bi.left + ' phút).');
     const s = clone(state);
     const reward = pickBoxReward(ctx.rand != null ? ctx.rand : Math.random());
-    s.boxOpened += 1; s.muffin += reward;
+    s.boxOpened += 1;
     const entry = baseEntry('box', ctx); entry.reward = reward;
     if (entry.date !== today) { entry.date = today; entry.late = 1; }
+    earn(s, reward, entry, entry.date);
     const day = ensureDay(s, entry.date);
     day.earned += reward; day.box = 1;
     pushLog(s, entry);
@@ -709,7 +954,7 @@
   // Trao phần thưởng: phút → Quỹ giải trí, món → Túi Đồ
   function grantReward(s, reward, choice) {
     if (reward.fun) { s.fun += reward.fun; return { fun: reward.fun }; }
-    if (reward.muffin) { s.muffin += reward.muffin; return { muffin: reward.muffin }; }
+    if (reward.muffin) return { muffin: reward.muffin }; // người gọi cộng bằng earn() sau khi có bản ghi
     let item = reward.item;
     if (reward.choice) {
       if (reward.choice.indexOf(choice) < 0) return null;
@@ -733,6 +978,7 @@
     s.dayStreak.claims.push(key);
     const entry = baseEntry('claimDay', ctx);
     entry.at = at; entry.key = key; entry.got = got;
+    if (got.muffin) earn(s, got.muffin, entry, entry.date);
     pushLog(s, entry);
     return ok(s, entry);
   }
@@ -764,7 +1010,7 @@
     const entry = baseEntry('claimHabit', ctx);
     entry.habitId = habitId; entry.habitName = s.habits[hi].name; entry.at = at; entry.key = key; entry.got = got;
     if (isCountHabit(hb)) entry.kind = 'count';
-    if (got.muffin) ensureDay(s, entry.date).earned += got.muffin;
+    if (got.muffin) { ensureDay(s, entry.date).earned += got.muffin; earn(s, got.muffin, entry, entry.date); }
     pushLog(s, entry);
     return ok(s, entry);
   }
@@ -920,22 +1166,26 @@
     while (ctx && info.level < tiers.length && info.done >= tiers[info.level].count) {
       const t = tiers[info.level];
       const day = ensureDay(s, date);
-      s.muffin += t.muffin; day.earned += t.muffin; day.goalBonus = (day.goalBonus || 0) + t.muffin;
+      day.earned += t.muffin; day.goalBonus = (day.goalBonus || 0) + t.muffin;
       entry = baseEntry('goalBonus', ctx); entry.date = date; entry.amount = t.muffin; entry.tier = t.count;
       if (gained) entry.id += '_' + t.count;
+      earn(s, t.muffin, entry, date);
       pushLog(s, entry);
       gained += t.muffin;
       info = goalBonusInfo(s, date);
     }
     while (info.level > 0 && info.done < tiers[info.level - 1].count) {
       const t = tiers[info.level - 1];
-      if (s.muffin < t.muffin) return { error: 'Thưởng ' + t.muffin + ' Muffin của mục tiêu hôm nay đã được tiêu, không bỏ tick được.' };
-      const day = ensureDay(s, date);
-      s.muffin -= t.muffin; clampDown(day, 'earned', t.muffin); clampDown(day, 'goalBonus', t.muffin);
+      let li = -1;
       for (let i = s.log.length - 1; i >= 0; i--) {
         const e = s.log[i];
-        if (e.type === 'goalBonus' && e.date === date && (e.tier || RULES.GOAL_BONUS_COUNT) === t.count) { s.log.splice(i, 1); break; }
+        if (e.type === 'goalBonus' && e.date === date && (e.tier || RULES.GOAL_BONUS_COUNT) === t.count) { li = i; break; }
       }
+      const err = unearn(s, t.muffin, li >= 0 ? s.log[li] : {});
+      if (err) return { error: 'Thưởng ' + t.muffin + ' Muffin của mục tiêu hôm nay đã được dùng, không bỏ tick được.' };
+      const day = ensureDay(s, date);
+      clampDown(day, 'earned', t.muffin); clampDown(day, 'goalBonus', t.muffin);
+      if (li >= 0) s.log.splice(li, 1);
       removed += t.muffin;
       info = goalBonusInfo(s, date);
     }
@@ -1005,26 +1255,34 @@
   function revertOn(s, e) {
     switch (e.type) {
       case 'log': {
-        const rate = RULES.MINUTES_PER_MUFFIN[e.cat];
-        const acc = s.acc[e.cat];
+        const sp = e.sprint ? s.sprint : null;
+        if (e.sprint && (!sp || sp.id !== e.sprint)) return 'Tuần Cày của lần ghi này đã kết thúc, không hoàn tác được.';
+        const rate = sp ? RULES.SPRINT.HOME_RATE : RULES.MINUTES_PER_MUFFIN[e.cat];
+        const acc = sp ? sp.acc : s.acc[e.cat];
         const newAcc = Math.max(0, acc - e.minutes);
         const loss = Math.floor(acc / rate) - Math.floor(newAcc / rate);
-        if (s.muffin < loss) return 'Cần trừ lại ' + loss + ' Muffin thường nhưng chỉ còn ' + s.muffin + ' (đã tiêu hoặc gửi Kho).';
         const day = ensureDay(s, e.date);
         if (e.cat === 'home' && day.box && (day.home || 0) - e.minutes < RULES.BOX.HOME_MINUTES_PER_DAY) return 'Số phút này đã dùng để mở Hộp Huyền Thoại. Hãy hoàn tác lần mở hộp trước.';
-        s.acc[e.cat] = newAcc;
-        s.muffin -= loss;
+        const err = unearn(s, loss, e);
+        if (err) return err;
+        if (sp) sp.acc = newAcc; else s.acc[e.cat] = newAcc;
         clampDown(day, e.cat, e.minutes);
         clampDown(day, 'earned', loss);
         return null;
       }
       case 'deposit': {
-        if (s.kho < e.amount) return 'Kho chỉ còn ' + s.kho + ' Muffin, không đủ để rút lại ' + e.amount + '.';
+        const bonus = e.bonus || 0;
+        if (bonus && !e.heoDone && !(s.heo && s.heo.id === e.heoId)) return 'Heo Đất của lần gửi này đã kết thúc, không hoàn tác được.';
+        if (e.heoDone && (s.heo || s.loan)) return 'Heo Đất của lần gửi này đã xong và đang có Heo Đất hoặc khoản nợ khác, không hoàn tác được.';
+        const total = e.amount + bonus;
+        if (s.kho < total) return 'Kho chỉ còn ' + s.kho + ' Muffin, không đủ để rút lại ' + total + '.';
         const dd = s.days[e.date] || {};
         const after = Object.assign({}, s, { days: Object.assign({}, s.days, { [e.date]: Object.assign({}, dd, { deposited: Math.max(0, (dd.deposited || 0) - e.amount) }) }) });
         const fa = funConvertInfo(after, e.date);
         if ((dd.conv || 0) > 0 && (!fa.khoOk || (dd.conv || 0) > fa.maxMin)) return 'Số phút giải trí đã đổi hôm đó cần mốc Kho này. Hãy hoàn tác lần đổi phút trước.';
-        s.kho -= e.amount; s.muffin += e.amount;
+        s.kho -= total; s.muffin += e.amount;
+        if (e.heoDone) s.heo = clone(e.heoDone);
+        if (bonus && s.heo) s.heo.bonus = Math.max(0, s.heo.bonus - bonus);
         clampDown(ensureDay(s, e.date), 'deposited', e.amount);
         return null;
       }
@@ -1038,6 +1296,8 @@
       }
       case 'buy':
         if (!(s.inventory[e.item] > 0)) return 'Món "' + ITEM[e.item].bagName + '" đã được dùng, không hoàn tác được.';
+        if (e.heoDone && (s.heo || s.loan)) return 'Đang có Heo Đất hoặc khoản nợ khác, không hoàn tác lần mua này được.';
+        if (e.heoDone) s.heo = clone(e.heoDone);
         s.inventory[e.item] -= 1; s.kho += e.fromKho; s.muffin += e.fromMuffin;
         clampDown(ensureDay(s, e.date), 'spent', e.fromKho + e.fromMuffin);
         return null;
@@ -1050,16 +1310,65 @@
         if (use && use[e.app]) { use[e.app] = Math.max(0, use[e.app] - e.minutes); if (!use[e.app]) delete use[e.app]; }
         return null;
       }
-      case 'box':
-        if (s.muffin < e.reward) return 'Cần trừ lại ' + e.reward + ' Muffin thường nhưng chỉ còn ' + s.muffin + '.';
-        s.muffin -= e.reward; s.boxOpened = Math.max(0, s.boxOpened - 1);
+      case 'box': {
+        const err = unearn(s, e.reward, e);
+        if (err) return err;
+        s.boxOpened = Math.max(0, s.boxOpened - 1);
         clampDown(ensureDay(s, e.date), 'earned', e.reward);
         ensureDay(s, e.date).box = 0;
         return null;
+      }
       case 'goalBonus': {
-        if (s.muffin < e.amount) return 'Cần trừ lại ' + e.amount + ' Muffin thường nhưng chỉ còn ' + s.muffin + '.';
+        const err = unearn(s, e.amount, e);
+        if (err) return err;
         const day = ensureDay(s, e.date);
-        s.muffin -= e.amount; clampDown(day, 'earned', e.amount); clampDown(day, 'goalBonus', e.amount);
+        clampDown(day, 'earned', e.amount); clampDown(day, 'goalBonus', e.amount);
+        return null;
+      }
+      case 'heoStart':
+        if (!s.heo || s.heo.id !== e.id) return 'Heo Đất này đã kết thúc, không hoàn tác được.';
+        if (s.heo.bonus > 0) return 'Heo Đất đã có thưởng từ lần gửi Kho. Hãy hoàn tác các lần gửi đó trước.';
+        s.heo = null;
+        return null;
+      case 'heoCancel':
+        if (s.heo || s.loan) return 'Đang có Heo Đất hoặc khoản nợ khác, không hoàn tác được.';
+        s.kho += e.take; s.heo = clone(e.heo);
+        return null;
+      case 'loan': {
+        const L = s.loan;
+        if (!L || L.id !== e.id) return 'Khoản nợ này đã đóng, không hoàn tác được.';
+        if (L.paid > 0 || L.earned > 0) return 'Đã có Muffin trả vào khoản nợ này. Hãy hoàn tác các lần đó trước.';
+        if (!(s.inventory[e.item] > 0)) return 'Món "' + ITEM[e.item].bagName + '" đã được dùng, không hoàn tác được.';
+        s.inventory[e.item] -= 1; s.kho += e.fromKho; s.loan = null;
+        s.credit = clone(e.credit || { discount: false, banUntil: null });
+        if (e.heoDone) s.heo = clone(e.heoDone);
+        clampDown(ensureDay(s, e.date), 'spent', e.fromKho);
+        return null;
+      }
+      case 'loanPay': {
+        const L = s.loan;
+        if (!L || L.id !== e.loanId) return 'Khoản nợ đã trả xong, không hoàn tác được.';
+        L.paid = Math.max(0, L.paid - e.amount); s.muffin += e.amount;
+        clampDown(ensureDay(s, e.date), 'loanPaid', e.amount);
+        return null;
+      }
+      case 'sprintStart':
+        if (!s.sprint || s.sprint.id !== e.id) return 'Tuần Cày này đã kết thúc, không hoàn tác được.';
+        if (s.sprint.acc > 0) return 'Hãy hoàn tác các lần ghi phút trong Tuần Cày trước.';
+        s.sprint = null; s.muffin += RULES.SPRINT.DEPOSIT;
+        return null;
+      case 'sprintEnd': {
+        const S = RULES.SPRINT;
+        if (s.sprint) return 'Đang có Tuần Cày khác, không hoàn tác được.';
+        if (e.win) {
+          const keep = S.BONUS - (e.loanPay || 0);
+          if (s.muffin < keep + S.DEPOSIT) return 'Cần trừ lại ' + (keep + S.DEPOSIT) + ' Muffin thường nhưng chỉ còn ' + s.muffin + '.';
+          const err = unearn(s, S.BONUS, e);
+          if (err) return err;
+          s.muffin -= S.DEPOSIT;
+          clampDown(ensureDay(s, e.date), 'earned', S.BONUS);
+        }
+        s.sprint = clone(e.sprint);
         return null;
       }
       case 'claimDay':
@@ -1068,8 +1377,8 @@
           if (s.fun < e.got.fun) return 'Quỹ giải trí chỉ còn ' + s.fun + ' phút, không đủ trừ lại ' + e.got.fun + ' phút.';
           s.fun -= e.got.fun;
         } else if (e.got.muffin) {
-          if (s.muffin < e.got.muffin) return 'Cần trừ lại ' + e.got.muffin + ' Muffin thường nhưng chỉ còn ' + s.muffin + '.';
-          s.muffin -= e.got.muffin;
+          const err = unearn(s, e.got.muffin, e);
+          if (err) return err;
           clampDown(ensureDay(s, e.date), 'earned', e.got.muffin);
         } else {
           if (!(s.inventory[e.got.item] > 0)) return 'Món thưởng đã được dùng, không hoàn tác được.';
@@ -1118,10 +1427,22 @@
     if (r.choice) return r.choice.map(choiceName).join(' HOẶC ');
     return '';
   }
+  function shortDate(k) { return k ? k.slice(8, 10) + '/' + k.slice(5, 7) : ''; }
   function describeEntry(e) {
+    const pay = e.loanPay ? ' · trả nợ ' + e.loanPay : '';
+    const closed = e.loanClosed ? ' · trả xong nợ' : '';
+    return describeBase(e) + pay + closed;
+  }
+  function describeBase(e) {
     switch (e.type) {
-      case 'log': return 'Ghi ' + e.minutes + ' phút ' + CAT_LABEL[e.cat] + ' → +' + e.gained + ' 🧁' + (e.boxGained ? ' · mở được hộp' : '');
-      case 'deposit': return 'Gửi ' + e.amount + ' Muffin vào Kho';
+      case 'log': return 'Ghi ' + e.minutes + ' phút ' + CAT_LABEL[e.cat] + ' → +' + e.gained + ' 🧁' + (e.sprint ? ' (Tuần Cày)' : '') + (e.boxGained ? ' · mở được hộp' : '');
+      case 'deposit': return 'Gửi ' + e.amount + ' Muffin vào Kho' + (e.bonus ? ' (+' + e.bonus + ' Heo Đất)' : '') + (e.heoDone ? ' · Heo Đất đầy' : '');
+      case 'heoStart': return 'Nuôi Heo Đất: ' + ITEM[e.item].name;
+      case 'heoCancel': return 'Huỷ Heo Đất ' + ITEM[e.heo.item].name + ' (Kho -' + e.take + ')';
+      case 'loan': return 'Ứng trước "' + ITEM[e.item].name + '" (Kho -' + e.fromKho + ', nợ ' + e.total + ', hạn ' + shortDate(e.due) + ')';
+      case 'loanPay': return 'Trả nợ ' + e.amount + ' Muffin';
+      case 'sprintStart': return 'Bắt đầu Tuần Cày (cọc ' + RULES.SPRINT.DEPOSIT + ')';
+      case 'sprintEnd': return e.win ? 'Xong Tuần Cày 7/7 → nhận lại cọc ' + RULES.SPRINT.DEPOSIT + ' + thưởng ' + RULES.SPRINT.BONUS + ' 🧁' : 'Kết thúc Tuần Cày, mất cọc ' + RULES.SPRINT.DEPOSIT;
       case 'convert': return 'Đổi ' + e.amount + ' Muffin → ' + e.minutes + ' phút giải trí';
       case 'buy': return 'Đổi "' + ITEM[e.item].name + '" (Kho -' + e.fromKho + ', Thường -' + e.fromMuffin + ')';
       case 'use': return 'Dùng "' + ITEM[e.item].bagName + '"';
@@ -1267,6 +1588,7 @@
     goalsOf, planDates, addGoals, editGoal, removeGoal, toggleGoal, goalBonusInfo, copyGoals, pruneGoalDays,
     addTasks, editTask, removeTask, addTasksToDay,
     deleteEntry, undoLast, describeEntry, rewardText,
+    startHeo, cancelHeo, heoInfo, loanQuote, takeLoan, payLoan, loanInfo, startSprint, sprintInfo, claimSprint,
     applySetup, exportData, importData, statsRange, funStatsRange, setStreakMin, streakMinFor, funLimits, funAppLimit, statsAllTime, needsBackupReminder,
   };
 });

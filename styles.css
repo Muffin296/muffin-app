@@ -583,3 +583,40 @@ li + li > .pick { border-top: 1px solid var(--line); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* ---------------- Tăng tốc: Heo Đất, Ứng Trước, Tuần Cày (v1.16) ---------------- */
+.bo-list { display: flex; flex-direction: column; gap: 10px; }
+.bo-list.bo-today { margin-top: 12px; }
+.bo-list .card + .card { margin-top: 0; }
+.bo.bad { border-color: var(--bad); }
+.bo-hd { display: flex; align-items: center; gap: 12px; }
+.bo-ic { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: var(--cbg); color: var(--c); flex: none; }
+.bo-ic svg { width: 23px; height: 23px; }
+.bo-tt { flex: 1; min-width: 0; }
+.bo-tt b { display: block; font-size: 16px; font-weight: 800; line-height: 1.25; }
+.bo-tt span { display: block; font-size: 13.5px; font-weight: 700; color: var(--muted); }
+.bo .bar { margin-top: 12px; height: 8px; border-radius: 4px; }
+.bo .bar > span { border-radius: 4px; }
+.bo-lb { display: flex; justify-content: space-between; gap: 10px; margin-top: 6px; font-size: 13.5px; font-weight: 700; color: var(--muted); }
+.bo-lb b { color: var(--ink); }
+.bo-wk { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 12px; }
+.bo-wk i { height: 30px; border-radius: 9px; background: var(--soft); display: grid; place-items: center; font-style: normal; font-size: 12px; font-weight: 800; color: var(--muted); }
+.bo-wk i svg { width: 15px; height: 15px; }
+.bo-wk i.ok { background: var(--c); color: #fff; }
+.bo-wk i.miss { background: var(--bad-bg); color: var(--bad); }
+.bo-wk i.today { box-shadow: inset 0 0 0 2px var(--c); color: var(--ink); }
+.bo-opts, .bo-terms, .bo-pick { display: grid; gap: 8px; margin-top: 12px; }
+.bo-opt, .bo-term, .bo-pi { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 12px; border-radius: 16px; border: 2px solid var(--line); background: var(--card); }
+.bo-opt:disabled { opacity: .5; }
+.bo-opt b, .bo-term b { display: block; font-size: 15.5px; font-weight: 800; }
+.bo-opt small, .bo-term small { display: block; font-size: 13px; font-weight: 700; color: var(--muted); }
+.bo-term.on { border-color: var(--ink); }
+.bo-term .d { width: 58px; flex: none; font-size: 22px; font-weight: 900; line-height: 1.1; }
+.bo-term .d small { font-size: 12px; }
+.bo-pi { padding: 8px 12px; }
+.bo-pi .bo-ic { width: 38px; height: 38px; border-radius: 12px; }
+.bo-pi .bo-ic svg { width: 20px; height: 20px; }
+.bo-pi .nm { flex: 1; font-weight: 800; font-size: 15px; }
+.bo-pi b { font-weight: 900; }
+.bo-ul { margin: 0; padding-left: 20px; }
+.bo-ul li + li { margin-top: 6px; }
