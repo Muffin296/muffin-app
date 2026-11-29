@@ -3,7 +3,7 @@
   'use strict';
   const M = window.MuffinRules;
   const R = M.RULES;
-  const APP_VERSION = '1.16.2';
+  const APP_VERSION = '1.16.3';
   const KEY = 'muffin.state';
   const BK_KEY = 'muffin.backups';
   const THEME_KEY = 'muffin.theme';
@@ -396,7 +396,6 @@
       ICON.streak + st.count + '/' + R.DAY_STREAK_CYCLE_DAYS + (st.todayDone ? ICON.check : ' · còn ' + need + '\'') + '</button>' +
       '<button type="button" class="hchip" data-act="go" data-view="shop" aria-label="Gửi Kho hôm nay ' + fi.deposited + ' trên ' + fi.goalKho + '">' +
       ICON.vault + 'Kho ' + fi.deposited + '/' + fi.goalKho + (fi.khoOk ? ICON.check : '') + '</button></div></section>';
-    h += boostHTML(t, false);
     h += '<div class="sec"><h2>Ghi phút</h2><span>' + fmt(total) + '\' hôm nay</span></div><div class="lst">' + M.CATS.map((c) => {
       const m = day[c] || 0;
       return '<button type="button" class="lr" data-act="log-open" data-cat="' + c + '" style="' + tone(c) + '" aria-label="Ghi phút ' + M.CAT_LABEL[c] + ', hôm nay ' + m + ' phút">' +
