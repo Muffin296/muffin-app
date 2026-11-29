@@ -202,9 +202,9 @@
       LATE_PCT_PER_WEEK: 5, // quá hạn: mỗi tuần (tính cả tuần chưa trọn) cộng thêm 5% khoản nợ ban đầu
       BAN_DAYS: 60,         // trả xong mà trễ hạn: 60 ngày sau mới được ứng lại
     },
-    // Tuần Cày: đặt cọc 30 Muffin, 7 ngày liền học ở nhà 12 phút = 1 Muffin.
+    // Tuần Cày: đặt cọc 30 Muffin, 7 ngày liền học ở nhà 10 phút = 1 Muffin.
     // Ngày nào cũng học ở nhà đủ 150 phút thì cuối tuần nhận lại cọc + thưởng 30; hụt 1 ngày thì mất cọc.
-    SPRINT: { DAYS: 7, DEPOSIT: 30, BONUS: 30, MIN_HOME: 150, HOME_RATE: 12 },
+    SPRINT: { DAYS: 7, DEPOSIT: 30, BONUS: 30, MIN_HOME: 150, HOME_RATE: 10 },
 
     // Kho nhiệm vụ: tối đa 300 nhiệm vụ.
     TASK_BANK_MAX: 300,
@@ -406,7 +406,7 @@
     const s = clone(state);
     const entry = baseEntry('log', ctx);
     if (forDate !== today) { entry.date = forDate; entry.late = 1; }
-    // Tuần Cày: phút ở nhà trong 7 ngày cày dùng bộ đếm riêng với tỷ lệ 12 phút
+    // Tuần Cày: phút ở nhà trong 7 ngày cày dùng bộ đếm riêng với tỷ lệ 10 phút
     const sp = s.sprint;
     const inSprint = cat === 'home' && sp && entry.date >= sp.start && entry.date <= sp.end;
     const rate = inSprint ? RULES.SPRINT.HOME_RATE : RULES.MINUTES_PER_MUFFIN[cat];
