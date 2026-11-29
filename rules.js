@@ -194,8 +194,8 @@
     LOAN: {
       MIN_KHO_RATIO: 0.5,
       TERMS: [ // tự chọn kỳ hạn
-        { days: 7, pct: 1.5 },
-        { days: 14, pct: 3 },
+        { days: 7, pct: 2 },
+        { days: 14, pct: 4 },
         { days: 30, pct: 6 },
       ],
       REPAY_SHARE: 0.5,     // 50% Muffin kiếm được tự trả nợ
@@ -667,7 +667,7 @@
     const terms = RULES.LOAN.TERMS.map((t, i) => {
       const pct = loanPct(state, i);
       const interest = Math.ceil(short * pct / 100);
-      return { days: t.days, pct: pct, interest: interest, total: short + interest, due: addDays(today, t.days) };
+      return { days: t.days, pct: pct, interest: interest, total: short + interest, due: addDays(today, t.days), perDay: Math.ceil((short + interest) / t.days) }; // perDay: trung bình mỗi ngày để trả hết đúng hạn
     });
     return { can: !reason, reason: reason, short: short, minKho: minKho, price: it.price, terms: terms, discount: !!(state.credit && state.credit.discount) };
   }

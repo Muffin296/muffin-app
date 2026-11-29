@@ -3,7 +3,7 @@
   'use strict';
   const M = window.MuffinRules;
   const R = M.RULES;
-  const APP_VERSION = '1.16.1';
+  const APP_VERSION = '1.16.2';
   const KEY = 'muffin.state';
   const BK_KEY = 'muffin.backups';
   const THEME_KEY = 'muffin.theme';
@@ -631,7 +631,7 @@
   /* ---------- Tăng tốc: Heo Đất, Ứng Trước, Tuần Cày ---------- */
   const pctTxt = (p) => String(p).replace('.', ',') + '%';
   function boHead(icon, title, sub, right) {
-    return '<div class="bo-hd"><span class="bo-ic">' + icon + '</span><div class="bo-tt"><b>' + title + '</b><span>' + sub + '</span></div>' + (right || '') + '</div>';
+    return '<div class="bo-hd"><span class="bo-ic">' + icon + '</span><div class="bo-tt"><b>' + title + '</b>' + (sub ? '<span>' + sub + '</span>' : '') + '</div>' + (right || '') + '</div>';
   }
   // Thẻ Heo Đất / Ứng Trước / Tuần Cày. inShop: hiện cả thẻ để bắt đầu (Hôm nay chỉ hiện cái đang chạy)
   function boostHTML(t, inShop) {
@@ -648,20 +648,19 @@
     }
     if (hi) {
       h += '<section class="card bo" style="' + tone('kho') + '">' +
-        boHead(ICON.pig, 'Heo Đất · ' + esc(hi.name), 'Còn ' + fmt(hi.need) + ' · gửi Kho +' + hi.pct + '%',
+        boHead(ICON.pig, 'Heo Đất · ' + esc(hi.name), '',
           '<button type="button" class="btn sm" data-act="heo-cancel">Huỷ</button>') +
         bar(hi.kho, hi.price, 'var(--c)', 'Kho so với giá món') +
         '<div class="bo-lb"><span>Kho <b>' + fmt(hi.kho) + '</b>/' + fmt(hi.price) + '</span><span>thưởng <b>+' + fmt(hi.bonus) + '</b></span></div></section>';
     } else if (inShop && !li) {
       h += '<section class="card bo" style="' + tone('kho') + '">' +
-        boHead(ICON.pig, 'Heo Đất', 'Gửi Kho +' + R.HEO.BONUS_PCT + '%, giải trí tối đa một nửa',
+        boHead(ICON.pig, 'Heo Đất', '',
           '<button type="button" class="btn sm pri" data-act="heo-pick">Chọn món</button>') + '</section>';
     }
     if (si) {
       const td = si.days.find((x) => x.date === t);
       const sub = si.finished ? (si.allOk ? 'Đủ 7/7 ngày, nhận lại cọc + ' + si.bonus : 'Hụt ngày, mất cọc ' + si.deposit)
-        : si.failed ? 'Đã hụt 1 ngày, mất cọc · vẫn ' + R.SPRINT.HOME_RATE + '\' = 1 Muffin'
-        : 'Ở nhà ' + si.min + '\'/ngày · ' + R.SPRINT.HOME_RATE + '\' = 1 Muffin';
+        : si.failed ? 'Đã hụt 1 ngày, mất cọc' : '';
       h += '<section class="card bo" style="' + tone('home') + '">' +
         boHead(ICON.streak, si.finished ? 'Tuần Cày đã xong' : 'Tuần Cày · ngày ' + si.idx + '/7', sub,
           si.finished ? '<button type="button" class="btn sm pri" data-act="sprint-claim">Nhận</button>' : '') +
@@ -672,7 +671,7 @@
         '</section>';
     } else if (inShop) {
       h += '<section class="card bo" style="' + tone('home') + '">' +
-        boHead(ICON.streak, 'Tuần Cày', 'Cọc ' + R.SPRINT.DEPOSIT + ' · 7 ngày ở nhà ' + R.SPRINT.HOME_RATE + '\' = 1 Muffin',
+        boHead(ICON.streak, 'Tuần Cày', '',
           '<button type="button" class="btn sm pri" data-act="sprint-start">Bắt đầu</button>') + '</section>';
     }
     return h ? '<div class="bo-list' + (inShop ? '' : ' bo-today') + '">' + h + '</div>' : '';
@@ -708,9 +707,9 @@
       html: '<p>Kho <b>' + fmt(state.kho) + '</b> dùng hết cho món này, còn thiếu <b>' + fmt(q.short) + '</b> thành nợ. Chọn kỳ hạn:</p>' +
         (q.discount ? '<p class="muted small">Lần trước trả đúng hạn nên lãi giảm 1 bậc.</p>' : '') +
         '<div class="bo-terms">' + q.terms.map((x, i) => '<button type="button" class="bo-term' + (i === pick ? ' on' : '') + '" data-t="' + i + '" aria-pressed="' + (i === pick) + '">' +
-          '<span class="d">' + x.days + '<small>ngày</small></span><span><b>Nợ ' + fmt(x.total) + '</b><small>Lãi ' + pctTxt(x.pct) + ' · hạn ' + fmtShort(x.due) + '</small></span></button>').join('') + '</div>' +
+          '<span class="d">' + x.days + '<small>ngày</small></span><span><b>Nợ ' + fmt(x.total) + ' <em class="bo-pd">~' + fmt(x.perDay) + '/ngày</em></b><small>Lãi ' + pctTxt(x.pct) + ' · hạn ' + fmtShort(x.due) + '</small></span></button>').join('') + '</div>' +
         '<p class="muted small" style="margin-top:12px">Trong lúc nợ: 50% Muffin kiếm được tự trả nợ, giới hạn đổi phút giải trí còn một nửa. Quá hạn: cộng 5% mỗi tuần và khoá đổi phút tới khi trả xong.</p>' +
-        (state.heo ? '<p class="muted small">Heo Đất đang nuôi sẽ kết thúc (giữ thưởng).</p>' : ''),
+        (state.heo ? '<p class="muted small">Heo Đất đang nuôi sẽ kết thúc. Muffin thưởng ' + R.HEO.BONUS_PCT + '% đã nhận nằm sẵn trong Kho nên được tính vào tiền trả món này, không bị trừ lại như khi huỷ.</p>' : ''),
       okLabel: 'Nhận thẻ ngay',
       onMount: (wrap) => wrap.querySelectorAll('[data-t]').forEach((b) => b.addEventListener('click', () => {
         pick = parseInt(b.dataset.t, 10);
