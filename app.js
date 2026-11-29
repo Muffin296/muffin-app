@@ -3,7 +3,7 @@
   'use strict';
   const M = window.MuffinRules;
   const R = M.RULES;
-  const APP_VERSION = '1.15.0';
+  const APP_VERSION = '1.15.1';
   const KEY = 'muffin.state';
   const BK_KEY = 'muffin.backups';
   const THEME_KEY = 'muffin.theme';
@@ -546,7 +546,6 @@
     h += '<div class="two">' +
       '<section class="card"><div class="kh" style="color:var(--kho)">' + ICON.vault + 'Gửi Kho</div>' +
       '<div class="kv num">' + fi.deposited + '<small>/' + fi.goalKho + '</small></div>' + bar(fi.deposited, fi.goalKho, 'var(--kho)', 'Gửi Kho hôm nay') +
-      '<div class="muted small" style="margin:4px 0 6px">' + (fi.next ? 'Gửi ' + fi.next.kho + ' → đổi ' + fi.next.maxMin + '\'' : 'Đã đạt mốc cao nhất') + '</div>' +
       '<button type="button" class="btn sm pri" data-act="deposit-open"' + (state.muffin > 0 ? '' : ' disabled') + '>Gửi</button></section>' +
       '<section class="card"><div class="kh" style="color:var(--bx)">' + ICON.clock + 'Đổi phút</div>' +
       '<div class="kv num">' + fi.converted + '<small>/' + fi.maxMin + '</small></div>' + bar(fi.converted, fi.maxMin, 'var(--bx)', 'Phút đã đổi hôm nay') +
