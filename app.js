@@ -3,7 +3,7 @@
   'use strict';
   const M = window.MuffinRules;
   const R = M.RULES;
-  const APP_VERSION = '1.16.3';
+  const APP_VERSION = '1.17.0';
   const KEY = 'muffin.state';
   const BK_KEY = 'muffin.backups';
   const THEME_KEY = 'muffin.theme';
@@ -1186,7 +1186,7 @@
       '<li><b>Mua đồ</b>: trừ Kho trước, thiếu thì trừ thêm Muffin thường. App hiện trước số bị trừ.</li>' +
       '<li>Phút giải trí vào <b>Quỹ giải trí</b>; tiêu bằng nút “Tiêu phút” ở Túi đồ.</li>' +
       '<li><b>Mỗi ngày phải gửi ít nhất ' + R.DAILY_KHO_MIN + ' Muffin vào Kho</b>. Chưa gửi đủ thì chưa đổi được phút giải trí (vẫn mua đồ bình thường).</li>' +
-      '<li><b>Mốc Gửi Kho trong ngày</b>: ' + R.KHO_TIERS.map((x) => 'gửi ' + x.kho + ' → đổi tối đa <b>' + x.maxMin + ' phút</b>').join('; ') + '. Phút thưởng từ chuỗi không tính vào giới hạn này. Đang nuôi Heo Đất hoặc đang nợ thì giới hạn còn một nửa.</li>' +
+      '<li><b>Mốc Gửi Kho trong ngày</b>: ' + R.KHO_TIERS.map((x) => 'gửi ' + x.kho + ' → đổi tối đa <b>' + x.maxMin + ' phút</b>').join('; ') + '. Đang nuôi Heo Đất hoặc đang nợ thì giới hạn còn một nửa.</li>' +
       '<li><b>Giới hạn mỗi mục mỗi ngày</b>: ' + R.FUN_APPS.map((a) => a.name + ' ' + a.limit + '\'').join(', ') + '. Dùng hết thì mục đó bị khoá tới hết ngày, qua 0:00 mở lại.</li></ul></section>' +
       '<section class="card"><h3>3. Hộp Huyền Thoại</h3><ul><li>Trong 1 ngày <b>học ở nhà đủ ' + R.BOX.HOME_MINUTES_PER_DAY + ' phút</b> thì được mở hộp 1 lần (ở tab Túi đồ).</li>' +
       '<li><b>Mỗi ngày chỉ mở 1 lần</b>, học nhiều hơn cũng không thêm lượt. Qua 0:00 đếm lại từ 0; không mở trong ngày thì mất lượt hôm đó.</li>' +

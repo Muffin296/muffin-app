@@ -77,22 +77,23 @@
       { id: 'wish',   name: 'Điều ước',        bagName: 'Điều Ước',        price: 2006, group: 'big',      icon: '🌟' },
     ],
 
-    // Thưởng Chuỗi Ngày. Phần thưởng: { fun: số phút giải trí } hoặc { item: id món trong SHOP }
+    // Thưởng Chuỗi Ngày. Phần thưởng: { muffin: số Muffin thường } hoặc { item: id món trong SHOP }
+    // (Thưởng phút giải trí cũ đã quy ra Muffin: 5 phút = 1 Muffin.)
     DAY_STREAK_REWARDS: [
-      { at: 3,  reward: { fun: 15 } },
-      { at: 5,  reward: { fun: 45 } },
-      { at: 10, reward: { fun: 60 } },
+      { at: 3,  reward: { muffin: 10 } },
+      { at: 5,  reward: { muffin: 20 } },
+      { at: 10, reward: { muffin: 30 } },
       { at: 15, reward: { item: 'movie' } },   // 1 vé xem phim
-      { at: 20, reward: { fun: 45 } },
-      { at: 25, reward: { fun: 60 } },
+      { at: 20, reward: { muffin: 40 } },
+      { at: 25, reward: { muffin: 45 } },
       { at: 30, reward: { item: 'buy150' } },  // Mua đồ <150k
-      { at: 35, reward: { fun: 45 } },
-      { at: 40, reward: { fun: 60 } },
+      { at: 35, reward: { muffin: 50 } },
+      { at: 40, reward: { muffin: 55 } },
       { at: 45, reward: { item: 'movie' } },
-      { at: 50, reward: { fun: 45 } },
-      { at: 55, reward: { fun: 60 } },
+      { at: 50, reward: { muffin: 60 } },
+      { at: 55, reward: { muffin: 65 } },
       { at: 60, reward: { item: 'buy250' } },  // Mua đồ <250k
-      { at: 65, reward: { fun: 60 } },
+      { at: 65, reward: { muffin: 75 } },
       { at: 70, reward: { item: 'movie' } },
       { at: 75, reward: { item: 'travel' } },  // Du lịch
     ],
@@ -100,41 +101,41 @@
     // Thưởng Chuỗi Thói Quen (mỗi thói quen có chuỗi riêng).
     // { choice: [...] } = được chọn 1 trong các món.
     HABIT_STREAK_REWARDS: [
-      { at: 3,   reward: { fun: 10 } },
-      { at: 5,   reward: { fun: 30 } },
+      { at: 3,   reward: { muffin: 8 } },
+      { at: 5,   reward: { muffin: 15 } },
       { at: 7,   reward: { item: 'cafe' } },             // Đi cafe học
-      { at: 14,  reward: { fun: 25 } },
-      { at: 20,  reward: { fun: 25 } },
-      { at: 25,  reward: { fun: 25 } },
+      { at: 14,  reward: { muffin: 20 } },
+      { at: 20,  reward: { muffin: 20 } },
+      { at: 25,  reward: { muffin: 25 } },
       { at: 30,  reward: { item: 'buy100' } },           // Mua đồ <100k
-      { at: 35,  reward: { fun: 25 } },
-      { at: 40,  reward: { fun: 25 } },
+      { at: 35,  reward: { muffin: 25 } },
+      { at: 40,  reward: { muffin: 30 } },
       { at: 45,  reward: { choice: ['food', 'net'] } },  // Đồ ăn/uống <60k HOẶC Net 2 tiếng
-      { at: 50,  reward: { fun: 25 } },
-      { at: 55,  reward: { fun: 25 } },
+      { at: 50,  reward: { muffin: 30 } },
+      { at: 55,  reward: { muffin: 35 } },
       { at: 60,  reward: { item: 'buy150' } },           // Mua đồ <150k
-      { at: 65,  reward: { fun: 25 } },
-      { at: 70,  reward: { fun: 25 } },
+      { at: 65,  reward: { muffin: 35 } },
+      { at: 70,  reward: { muffin: 40 } },
       { at: 75,  reward: { choice: ['food', 'net'] } },
-      { at: 80,  reward: { fun: 25 } },
-      { at: 85,  reward: { fun: 25 } },
+      { at: 80,  reward: { muffin: 40 } },
+      { at: 85,  reward: { muffin: 45 } },
       { at: 90,  reward: { item: 'buy350' } },           // Mua đồ <350k
-      { at: 95,  reward: { fun: 25 } },
+      { at: 95,  reward: { muffin: 45 } },
       { at: 100, reward: { item: 'buy1m' } },            // Mua đồ <1tr
     ],
     // Thói quen kiểu Số lần: cộng dồn số ngày đã làm (mỗi ngày tối đa 1 lần), bỏ ngày không về 0.
-    // Mỗi mốc chỉ nhận 1 lần. Lựa chọn 'funN' = N phút giải trí.
+    // Mỗi mốc chỉ nhận 1 lần. Lựa chọn 'muffinN' = N Muffin thường.
     HABIT_COUNT_REWARDS: [
-      { at: 2,  reward: { fun: 10 } },
-      { at: 4,  reward: { fun: 10 } },
-      { at: 6,  reward: { fun: 10 } },
-      { at: 8,  reward: { fun: 15 } },
-      { at: 10, reward: { fun: 15 } },
-      { at: 12, reward: { fun: 25 } },
-      { at: 14, reward: { fun: 25 } },
-      { at: 16, reward: { fun: 25 } },
-      { at: 18, reward: { fun: 40 } },
-      { at: 20, reward: { choice: ['food', 'net', 'fun120'] } }, // Đồ ăn/uống <60k HOẶC Net 2 tiếng HOẶC 120 phút
+      { at: 2,  reward: { muffin: 4 } },
+      { at: 4,  reward: { muffin: 4 } },
+      { at: 6,  reward: { muffin: 6 } },
+      { at: 8,  reward: { muffin: 6 } },
+      { at: 10, reward: { muffin: 8 } },
+      { at: 12, reward: { muffin: 10 } },
+      { at: 14, reward: { muffin: 10 } },
+      { at: 16, reward: { muffin: 12 } },
+      { at: 18, reward: { muffin: 15 } },
+      { at: 20, reward: { choice: ['food', 'net', 'muffin60'] } }, // Đồ ăn/uống <60k HOẶC Net 2 tiếng HOẶC 60 Muffin
       { at: 25, reward: { muffin: 25 } },
       { at: 30, reward: { item: 'buy100' } },
       { at: 35, reward: { item: 'buy100' } },
@@ -164,7 +165,6 @@
     // ngày thứ 76 quay về ngày 1 và các mốc thưởng 5 → 75 nhận lại được.
     DAY_STREAK_CYCLE_DAYS: 75,
     // Mỗi ngày chỉ được đổi tối đa 120 phút giải trí (2 tiếng) từ Muffin thường.
-    // (Phút thưởng từ chuỗi không tính vào giới hạn này.)
     FUN_CONVERT_MAX_MINUTES_PER_DAY: 120,
     // Mỗi ngày phải gửi đủ 5 Muffin vào Kho thì mới được đổi phút giải trí hôm đó.
     DAILY_KHO_MIN: 5,
@@ -960,6 +960,8 @@
       if (reward.choice.indexOf(choice) < 0) return null;
       const fm = /^fun(\d+)$/.exec(choice);
       if (fm) { const f = parseInt(fm[1], 10); s.fun += f; return { fun: f }; }
+      const mm = /^muffin(\d+)$/.exec(choice);
+      if (mm) return { muffin: parseInt(mm[1], 10) }; // người gọi cộng bằng earn()
       item = choice;
     }
     s.inventory[item] = (s.inventory[item] || 0) + 1;
@@ -978,7 +980,7 @@
     s.dayStreak.claims.push(key);
     const entry = baseEntry('claimDay', ctx);
     entry.at = at; entry.key = key; entry.got = got;
-    if (got.muffin) earn(s, got.muffin, entry, entry.date);
+    if (got.muffin) { ensureDay(s, entry.date).earned += got.muffin; earn(s, got.muffin, entry, entry.date); }
     pushLog(s, entry);
     return ok(s, entry);
   }
@@ -1414,10 +1416,12 @@
   /* ================================================================
    * Mô tả bản ghi (hiển thị trong Nhật ký)
    * ================================================================ */
-  // Tên 1 lựa chọn: món trong cửa hàng hoặc 'funN' = N phút giải trí
+  // Tên 1 lựa chọn: món trong cửa hàng, 'muffinN' = N Muffin, 'funN' = N phút giải trí (cũ)
   function choiceName(id) {
     const fm = /^fun(\d+)$/.exec(id);
-    return fm ? fm[1] + ' phút giải trí' : ITEM[id].name;
+    if (fm) return fm[1] + ' phút giải trí';
+    const mm = /^muffin(\d+)$/.exec(id);
+    return mm ? mm[1] + ' Muffin' : ITEM[id].name;
   }
   function rewardText(r) {
     if (!r) return '';
