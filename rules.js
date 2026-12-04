@@ -149,7 +149,8 @@
     HABIT_TICK_BACK_DAYS: 6,
 
     /* ---------- Các mặc định cho luật chưa rõ ở bản cũ (mục 3) ---------- */
-    // Một ngày được tính vào Chuỗi Ngày khi tổng phút ghi nhận (mọi loại) >= ngưỡng này.
+    // Một ngày được tính vào Chuỗi Ngày khi phút Học ở nhà >= ngưỡng này (từ v1.19.0).
+    // Ngày trước state.settings.streakHomeFrom vẫn tính theo tổng phút mọi loại như bản cũ (để chuỗi đã có không gãy).
     // Có thể đổi trong Cài đặt (lưu ở state.settings.streakMin). Đổi ngưỡng chỉ áp dụng từ hôm đổi trở đi:
     // ngày cũ giữ ngưỡng cũ, lưu ở state.settings.streakMinHist = [{ until: ngày cuối, min }] tăng dần.
     STREAK_MIN_MINUTES: 60,
@@ -319,7 +320,7 @@
       sprint: null,    // Tuần Cày: { id, start, end, acc }
       credit: { discount: false, banUntil: null }, // trả nợ đúng hạn → lần sau lãi giảm 1 bậc; trễ → cấm ứng tới banUntil
       log: [],
-      settings: { streakMin: RULES.STREAK_MIN_MINUTES, streakMinHist: [] },
+      settings: { streakMin: RULES.STREAK_MIN_MINUTES, streakMinHist: [], streakHomeFrom: dateKey(now) }, // streakHomeFrom: ngày đầu Chuỗi ngày chỉ tính phút ở nhà
       meta: { lastExport: null, setupDone: false, welcomeDismissed: false, lastFunApp: null },
     };
   }
@@ -870,6 +871,13 @@
     const v = state.settings && state.settings.streakMin;
     return Number.isInteger(v) && v > 0 ? v : RULES.STREAK_MIN_MINUTES;
   }
+  // Phút được tính cho Chuỗi ngày của ngày d: từ streakHomeFrom chỉ tính Học ở nhà, trước đó tính tổng mọi loại
+  function streakMinutes(state, d) {
+    const day = state.days[d];
+    if (!day) return 0;
+    const from = state.settings && state.settings.streakHomeFrom;
+    return from && d < from ? dayTotal(day) : (day.home || 0);
+  }
   // Ngưỡng áp dụng cho ngày d: ngày nằm trong một mốc cũ thì dùng ngưỡng cũ, còn lại dùng ngưỡng hiện tại
   function streakMinFor(state, d) {
     const hist = state.settings && state.settings.streakMinHist;
@@ -901,7 +909,7 @@
   function completedCycles(state) {
     const N = RULES.DAY_STREAK_CYCLE_DAYS;
     const set = {};
-    Object.keys(state.days).forEach((d) => { if (dayTotal(state.days[d]) >= streakMinFor(state, d)) set[d] = true; });
+    Object.keys(state.days).forEach((d) => { if (streakMinutes(state, d) >= streakMinFor(state, d)) set[d] = true; });
     const a = state.dayStreak && state.dayStreak.anchor;
     if (a && a.count > 0) for (let i = 0; i < a.count; i++) set[addDays(a.endDate, -i)] = true;
     const list = Object.keys(set).sort();
@@ -915,7 +923,7 @@
   }
 
   /**
-   * Chuỗi Ngày: ngày được tính khi tổng phút ghi nhận >= ngưỡng.
+   * Chuỗi Ngày: ngày được tính khi phút Học ở nhà >= ngưỡng (ngày trước streakHomeFrom: tổng phút).
    * Chuỗi chạy theo Chu Kì 75 ngày: ngày 76 quay về ngày 1 của chu kì mới.
    * Trả về:
    *   count     ngày thứ mấy trong chu kì hiện tại (0..75), dùng cho mốc thưởng
@@ -926,7 +934,7 @@
   function computeDayStreak(state, today) {
     const N = RULES.DAY_STREAK_CYCLE_DAYS;
     const anchor = state.dayStreak && state.dayStreak.anchor;
-    const r = countRun((d) => dayTotal(state.days[d]) >= streakMinFor(state, d) || anchorCovers(anchor, d), today);
+    const r = countRun((d) => streakMinutes(state, d) >= streakMinFor(state, d) || anchorCovers(anchor, d), today);
     const idx = r.count > 0 ? Math.floor((r.count - 1) / N) : 0;
     return {
       count: r.count - idx * N,
@@ -934,7 +942,7 @@
       total: r.count,
       fullRunStart: r.runStart,
       todayDone: r.todayDone,
-      todayMinutes: dayTotal(state.days[today]),
+      todayMinutes: streakMinutes(state, today),
       min: streakMinFor(state, today),
       cycles: ((state.dayStreak && state.dayStreak.cycleBase) || 0) + completedCycles(state),
     };
@@ -1637,6 +1645,6 @@
     addTasks, editTask, removeTask, addTasksToDay,
     deleteEntry, undoLast, describeEntry, rewardText,
     startHeo, cancelHeo, heoInfo, loanQuote, takeLoan, payLoan, loanInfo, startSprint, sprintInfo, claimSprint,
-    applySetup, exportData, importData, statsRange, funStatsRange, setStreakMin, streakMinFor, funLimits, funAppLimit, statsAllTime, needsBackupReminder,
+    applySetup, exportData, importData, statsRange, funStatsRange, setStreakMin, streakMinFor, streakMinutes, funLimits, funAppLimit, statsAllTime, needsBackupReminder,
   };
 });

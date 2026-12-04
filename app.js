@@ -3,7 +3,7 @@
   'use strict';
   const M = window.MuffinRules;
   const R = M.RULES;
-  const APP_VERSION = '1.18.1';
+  const APP_VERSION = '1.19.0';
   const KEY = 'muffin.state';
   const BK_KEY = 'muffin.backups';
   const THEME_KEY = 'muffin.theme';
@@ -390,7 +390,7 @@
       h += '<section class="card welcome"><h3>Chào mừng tới Muffin</h3><p>Có Muffin, Kho hay chuỗi từ bản cũ thì nhập trước nhé.</p>' +
         '<div class="btn-row"><button type="button" class="btn pri" data-act="go" data-view="setup">Nhập số dư</button><button type="button" class="btn" data-act="dismiss-welcome">Bắt đầu từ 0</button></div></section>';
     }
-    const need = Math.max(0, st.min - total);
+    const need = Math.max(0, st.min - st.todayMinutes);
     h += '<section class="hero"><div class="hlb"><span>' + ICON.muffin + 'Muffin</span>' + (day.earned ? '<span class="earn">+' + fmt(day.earned) + ' hôm nay</span>' : '') + '</div>' +
       '<div class="hv num' + (ui.bump ? ' bump' : '') + '">' + fmt(state.muffin) + '</div><div class="chips">' +
       '<button type="button" class="hchip" data-act="go" data-view="streak" aria-label="Chuỗi ngày ' + st.count + ' trên ' + R.DAY_STREAK_CYCLE_DAYS + (st.todayDone ? ', hôm nay đã tính' : ', còn ' + need + ' phút') + '">' +
@@ -820,8 +820,8 @@
     for (let i = 0; i < 7; i++) head += '<span>' + weekday(M.addDays(start, i)) + '</span>';
     for (let i = 0; i < 28; i++) {
       const d = M.addDays(start, i);
-      const tot = M.dayTotal(state.days[d]);
-      heat += '<i class="' + (tot >= st.min ? 'b' : tot > 0 ? 'a' : '') + (d === t ? ' t' : '') + '" title="' + fmtShort(d) + ': ' + tot + ' phút"></i>';
+      const tot = M.streakMinutes(state, d);
+      heat += '<i class="' + (tot >= M.streakMinFor(state, d) ? 'b' : tot > 0 ? 'a' : '') + (d === t ? ' t' : '') + '" title="' + fmtShort(d) + ': ' + tot + ' phút"></i>';
     }
     let h = '<section class="card"><div class="flame"><div class="fic">' + ICON.streak + '</div><div><div class="fnum num">' + st.count + '<small>/' + N + '</small></div>' +
       (st.todayDone ? '<span class="pill ok">' + ICON.check + 'Hôm nay đã tính</span>' : '<span class="pill warn">Còn ' + Math.max(0, st.min - st.todayMinutes) + ' phút hôm nay</span>') + '</div></div>' +
@@ -1216,7 +1216,7 @@
       '<li>Mỗi lượt: ngẫu nhiên ' + R.BOX.REWARDS.map((r) => r.muffin).join(', ') + ' Muffin thường, cơ hội ngang nhau.</li></ul></section>' +
       '<section class="card"><h3>4. Cửa hàng</h3>' + tbl(R.SHOP.map((it) => [esc(it.name), fmt(it.price) + ' Muffin'])) + '</section>' +
       '<section class="card"><h3>5. Chuỗi ngày</h3><ul>' +
-      '<li>Một ngày được tính khi tổng phút ghi nhận (mọi loại) ≥ <b>' + min + ' phút</b> (đổi được trong Cài đặt).</li>' +
+      '<li>Một ngày được tính khi phút <b>Học ở nhà</b> ≥ <b>' + min + ' phút</b> (đổi được trong Cài đặt). Học trên lớp, làm việc, thể thao không tính vào chuỗi.</li>' +
       '<li>Ngày tính theo giờ Việt Nam (Asia/Ho_Chi_Minh), qua 0:00 là sang ngày mới.</li>' +
       '<li>Bỏ lỡ 1 ngày thì chuỗi về 0. Hôm nay chưa đủ thì chuỗi vẫn giữ tới hết ngày.</li>' +
       '<li><b>Chu kì</b>: mỗi lần chuỗi đi hết ' + R.DAY_STREAK_CYCLE_DAYS + ' ngày thì Chu kì +1, ngày thứ ' + (R.DAY_STREAK_CYCLE_DAYS + 1) + ' quay về ngày 1 của chu kì mới và mọi mốc thưởng nhận lại được từ đầu. Chu kì là tổng số lần đã đi hết ' + R.DAY_STREAK_CYCLE_DAYS + ' ngày, đứt chuỗi cũng không mất.</li></ul>' +
@@ -1261,7 +1261,7 @@
       '<div class="btn-row" style="margin-top:12px"><button type="button" class="btn pri" data-act="export">Xuất JSON</button><button type="button" class="btn" data-act="import">Nhập JSON</button></div></section>' +
       '<section class="card"><h3>Ngưỡng Chuỗi ngày</h3>' +
       '<form class="row" data-form="streak-min"><input class="inp" name="v" inputmode="numeric" pattern="[0-9]*" value="' + M.computeDayStreak(state, todayKey()).min + '" aria-label="Số phút tối thiểu mỗi ngày">' +
-      '<button class="btn pri" type="submit">Lưu</button></form><p class="muted small" style="margin-top:8px">Phút tối thiểu mỗi ngày (mặc định ' + R.STREAK_MIN_MINUTES + '). Đổi ngưỡng chỉ áp dụng từ hôm nay, ngày cũ giữ ngưỡng cũ.</p></section>' +
+      '<button class="btn pri" type="submit">Lưu</button></form><p class="muted small" style="margin-top:8px">Phút học ở nhà tối thiểu mỗi ngày (mặc định ' + R.STREAK_MIN_MINUTES + '). Đổi ngưỡng chỉ áp dụng từ hôm nay, ngày cũ giữ ngưỡng cũ.</p></section>' +
       '<section class="card"><h3>Bản sao lưu tự động</h3>' +
       (backups.length ? '<div class="list" style="padding:0">' + backups.map((b, i) =>
         '<div class="li"><div class="li-main"><b>' + esc(b.reason) + '</b><span class="li-sub">' + dayLabel(M.dateKey(b.at)) + ' ' + fmtTime(b.at) + '</span></div>' +
