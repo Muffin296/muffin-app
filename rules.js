@@ -206,9 +206,9 @@
     // Ngày nào cũng học ở nhà đủ 150 phút thì cuối tuần nhận lại cọc + thưởng 30; hụt 1 ngày thì mất cọc.
     SPRINT: { DAYS: 7, DEPOSIT: 30, BONUS: 30, MIN_HOME: 150, HOME_RATE: 10 },
     // Phân rã: đổi 1 món trong Túi Đồ ngược lại thành Muffin, theo % giá Cửa hàng (làm tròn xuống).
-    // Vào Kho 80% (chỉ dùng mua đồ) hoặc vào Muffin thường 70% (đổi được phút giải trí).
+    // Vào Kho 80% (chỉ dùng mua đồ) hoặc vào Muffin thường 60% (đổi được phút giải trí).
     // Không tính vào mốc gửi Kho trong ngày, không có thưởng Heo Đất, không tính là Muffin kiếm được.
-    SALVAGE: { KHO_PCT: 80, MUFFIN_PCT: 70 },
+    SALVAGE: { KHO_PCT: 80, MUFFIN_PCT: 60 },
 
     // Kho nhiệm vụ: tối đa 300 nhiệm vụ.
     TASK_BANK_MAX: 300,
