@@ -205,6 +205,10 @@
     // Tuần Cày: đặt cọc 30 Muffin, 7 ngày liền học ở nhà 10 phút = 1 Muffin.
     // Ngày nào cũng học ở nhà đủ 150 phút thì cuối tuần nhận lại cọc + thưởng 30; hụt 1 ngày thì mất cọc.
     SPRINT: { DAYS: 7, DEPOSIT: 30, BONUS: 30, MIN_HOME: 150, HOME_RATE: 10 },
+    // Phân rã: đổi 1 món trong Túi Đồ ngược lại thành Muffin, theo % giá Cửa hàng (làm tròn xuống).
+    // Vào Kho 80% (chỉ dùng mua đồ) hoặc vào Muffin thường 70% (đổi được phút giải trí).
+    // Không tính vào mốc gửi Kho trong ngày, không có thưởng Heo Đất, không tính là Muffin kiếm được.
+    SALVAGE: { KHO_PCT: 80, MUFFIN_PCT: 70 },
 
     // Kho nhiệm vụ: tối đa 300 nhiệm vụ.
     TASK_BANK_MAX: 300,
@@ -527,6 +531,33 @@
     const s = clone(state);
     s.inventory[itemId] -= 1;
     const entry = baseEntry('use', ctx); entry.item = itemId;
+    pushLog(s, entry);
+    return ok(s, entry);
+  }
+
+  // Phân rã: { kho, muffin } nhận được nếu phân rã 1 món
+  function salvageQuote(itemId) {
+    const it = ITEM[itemId];
+    if (!it) return { kho: 0, muffin: 0 };
+    return { kho: Math.floor(it.price * RULES.SALVAGE.KHO_PCT / 100), muffin: Math.floor(it.price * RULES.SALVAGE.MUFFIN_PCT / 100) };
+  }
+  // to: 'kho' | 'muffin'
+  function salvageItem(state, itemId, to, ctx) {
+    const it = ITEM[itemId];
+    if (!it) return fail('Không có món này.');
+    if (to !== 'kho' && to !== 'muffin') return fail('Hãy chọn nhận vào Kho hay Muffin thường.');
+    if (!(state.inventory[itemId] > 0)) return fail('Bạn không còn "' + it.bagName + '".');
+    if (state.loan && state.loan.item === itemId) return fail('Đang nợ món "' + it.name + '", trả xong nợ mới phân rã được.');
+    const amount = salvageQuote(itemId)[to];
+    const s = clone(state);
+    s.inventory[itemId] -= 1;
+    const entry = baseEntry('salvage', ctx); entry.item = itemId; entry.to = to; entry.amount = amount;
+    if (to === 'kho') {
+      s.kho += amount;
+      if (s.heo && s.kho >= ITEM[s.heo.item].price) { entry.heoDone = clone(s.heo); s.heo = null; } // Kho đủ giá thì Heo Đất xong
+    } else {
+      s.muffin += amount;
+    }
     pushLog(s, entry);
     return ok(s, entry);
   }
@@ -1306,6 +1337,18 @@
       case 'use':
         s.inventory[e.item] = (s.inventory[e.item] || 0) + 1;
         return null;
+      case 'salvage':
+        if (e.to === 'kho') {
+          if (s.kho < e.amount) return 'Kho chỉ còn ' + s.kho + ' Muffin, không đủ trừ lại ' + e.amount + '.';
+          if (e.heoDone && (s.heo || s.loan)) return 'Đang có Heo Đất hoặc khoản nợ khác, không hoàn tác lần phân rã này được.';
+          s.kho -= e.amount;
+          if (e.heoDone) s.heo = clone(e.heoDone);
+        } else {
+          if (s.muffin < e.amount) return 'Chỉ còn ' + s.muffin + ' Muffin thường, không đủ trừ lại ' + e.amount + '.';
+          s.muffin -= e.amount;
+        }
+        s.inventory[e.item] = (s.inventory[e.item] || 0) + 1;
+        return null;
       case 'spendFun': {
         s.fun += e.minutes;
         const use = e.app && (ensureDay(s, e.date).funUse || null);
@@ -1450,6 +1493,7 @@
       case 'convert': return 'Đổi ' + e.amount + ' Muffin → ' + e.minutes + ' phút giải trí';
       case 'buy': return 'Đổi "' + ITEM[e.item].name + '" (Kho -' + e.fromKho + ', Thường -' + e.fromMuffin + ')';
       case 'use': return 'Dùng "' + ITEM[e.item].bagName + '"';
+      case 'salvage': return 'Phân rã "' + ITEM[e.item].bagName + '" → +' + e.amount + (e.to === 'kho' ? ' Kho' : ' 🧁') + (e.heoDone ? ' · Heo Đất đầy' : '');
       case 'spendFun': return 'Tiêu ' + e.minutes + ' phút giải trí' + (FUN_APP[e.app] ? ' · ' + FUN_APP[e.app].name : '');
       case 'box': return 'Mở Hộp Huyền Thoại → +' + e.reward + ' 🧁';
       case 'goalBonus': return 'Hoàn thành ' + (e.tier || RULES.GOAL_BONUS_COUNT) + ' mục tiêu trong ngày → +' + e.amount + ' 🧁';
@@ -1585,7 +1629,7 @@
     RULES, CATS, CAT_LABEL, CAT_SHORT, SHOP_GROUPS, ITEM, SCHEMA_VERSION,
     dateKey, addDays, daysBetween, parsePositiveInt, dayTotal, lateYesterday, boxDay, goalDayKey,
     createInitialState, migrate,
-    logMinutes, deposit, convertFun, purchasePreview, buyItem, useItem, spendFun, funUseInfo,
+    logMinutes, deposit, convertFun, purchasePreview, buyItem, useItem, salvageQuote, salvageItem, spendFun, funUseInfo,
     boxInfo, pickBoxReward, openBox,
     computeDayStreak, computeHabitStreak, milestoneStatus, claimDayMilestone, claimHabitMilestone, habitMilestones, habitCount, isCountHabit, choiceName,
     addHabit, renameHabit, removeHabit, toggleHabitDay, funConvertInfo,

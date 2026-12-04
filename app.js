@@ -3,7 +3,7 @@
   'use strict';
   const M = window.MuffinRules;
   const R = M.RULES;
-  const APP_VERSION = '1.17.0';
+  const APP_VERSION = '1.18.0';
   const KEY = 'muffin.state';
   const BK_KEY = 'muffin.backups';
   const THEME_KEY = 'muffin.theme';
@@ -54,6 +54,7 @@
     cal: I('<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
     hist: I('<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6L3.5 8.5"/><path d="M3.5 3.5v5h5M12 7.5V12l3 2"/>'),
     pig: I('<path d="M4.5 12.5A6.5 5.5 0 0 1 16 8.2l2.5-1.7v3.2a5 5 0 0 1 1.3 2.3H21v3h-1.5a6 6 0 0 1-2 2.4V20h-3v-1.6h-4V20h-3v-2.6a5.4 5.4 0 0 1-3-4.9z"/><path d="M15.5 11.5h.01M9.5 7.3a3.5 3.5 0 0 1 3.5-.3"/>'),
+    salvage: I('<path d="M4 12a8 8 0 0 1 14-5.3L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15"/><path d="M4 20v-5h5"/>'),
     receipt: I('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>'),
     // Mục giải trí (icon nét tự vẽ, không phải logo)
     a_tiktok: I('<path d="M21 7.9V12a10 10 0 0 1-5-2v4.5a6.5 6.5 0 1 1-8-6.3v4.3a2.5 2.5 0 1 0 4 2V3h4.1A6 6 0 0 0 21 7.9z"/>'),
@@ -696,6 +697,27 @@
     else if (r === 'loan') openLoan(id);
   }
 
+  // Phân rã 1 món trong Túi Đồ: chọn nhận vào Kho hoặc Muffin thường
+  async function openSalvage(id) {
+    const it = M.ITEM[id];
+    if (state.loan && state.loan.item === id) return toast('Đang nợ món "' + it.name + '", trả xong nợ mới phân rã được.', 'error');
+    const q = M.salvageQuote(id);
+    const opt = (x, icon, t, title) => '<button type="button" class="bo-opt" data-x="' + x + '" style="' + tone(t) + '">' +
+      '<span class="bo-ic">' + icon + '</span><b>' + title + '</b></button>';
+    const r = await confirmBox({
+      title: 'Phân rã "' + it.bagName + '"?',
+      html: '<p>Món giá <b>' + fmt(it.price) + '</b> Muffin. Chọn nơi nhận:</p><div class="bo-opts">' +
+        opt('kho', ICON.vault, 'kho', '+' + fmt(q.kho) + ' vào Kho') +
+        opt('muffin', ICON.muffin, 'ok', '+' + fmt(q.muffin) + ' Muffin thường') + '</div>',
+      okLabel: 'Đóng', cancel: false,
+      onMount: (wrap, done) => wrap.querySelectorAll('[data-x]').forEach((b) => b.addEventListener('click', () => done(b.dataset.x))),
+    });
+    if (r !== 'kho' && r !== 'muffin') return;
+    const res = M.salvageItem(state, id, r, ctx());
+    if (!res.ok) return toast(res.error, 'error');
+    commit(res, 'Đã phân rã "' + it.bagName + '" → +' + res.entry.amount + (r === 'kho' ? ' vào Kho' : ' Muffin') + (res.entry.heoDone ? '. Heo Đất đầy!' : ''));
+  }
+
   async function openLoan(id) {
     const it = M.ITEM[id];
     const q = M.loanQuote(state, id, todayKey());
@@ -894,7 +916,8 @@
       const look = itemLook(it.id);
       return '<div class="li" style="' + tone(look[1]) + '"><span class="iic">' + ic(look[0]) + '</span><div class="li-main"><b>' + esc(it.bagName) + '</b>' +
         (n > 1 ? '<span class="li-sub">x' + n + '</span>' : '') + '</div>' +
-        '<button type="button" class="btn sm pri" data-act="use" data-item="' + it.id + '" aria-label="Dùng ' + esc(it.bagName) + '">Dùng</button></div>';
+        '<button type="button" class="btn sm pri" data-act="use" data-item="' + it.id + '" aria-label="Dùng ' + esc(it.bagName) + '">Dùng</button>' +
+        '<button type="button" class="btn sm sv" data-act="salvage" data-item="' + it.id + '" aria-label="Phân rã ' + esc(it.bagName) + ' thành Muffin" title="Phân rã">' + ICON.salvage + '</button></div>';
     }).join('') + '</section>';
     return h;
   };
@@ -1206,7 +1229,8 @@
       tbl(R.HABIT_COUNT_REWARDS.map((m) => [m.at + ' lần', esc(M.rewardText(m.reward))])) + '</section>' +
       '<section class="card"><h3>7. Nhận thưởng</h3><ul>' +
       '<li>Mỗi mốc nhận được 1 lần trong một lượt chuỗi (với Chuỗi ngày là 1 lần mỗi chu kì). Chuỗi đứt rồi đạt lại thì được nhận lại.</li>' +
-      '<li>Thưởng phút → Quỹ giải trí. Thưởng là món → Túi đồ. Muffin từ hộp → Muffin thường.</li></ul></section>' +
+      '<li>Thưởng phút → Quỹ giải trí. Thưởng là món → Túi đồ. Muffin từ hộp → Muffin thường.</li>' +
+      '<li><b>Phân rã</b> (nút mũi tên vòng cạnh nút Dùng ở Túi đồ): đổi 1 món ngược lại thành Muffin, vào Kho <b>' + R.SALVAGE.KHO_PCT + '%</b> giá hoặc Muffin thường <b>' + R.SALVAGE.MUFFIN_PCT + '%</b> giá (làm tròn xuống). Không tính vào mốc gửi Kho, không có thưởng Heo Đất. Món đang ứng trước chưa trả xong thì chưa phân rã được.</li></ul></section>' +
       '<section class="card"><h3>8. Mục tiêu, nhật ký, sao lưu</h3><ul>' +
       '<li><b>Mục tiêu</b>: mỗi ngày thêm bao nhiêu mục cũng được. Chọn ngày ở dải ngày để sửa mục tiêu của hôm nay và ' + (R.GOAL_PLAN_DAYS - 1) + ' ngày tới. Chỉ tick được mục tiêu của hôm nay. Nút đồng hồ ở góc trên để xem lại mục tiêu 60 ngày gần nhất.</li>' +
       '<li><b>Thưởng mục tiêu</b>: trong ngày ' + R.GOAL_BONUS_TIERS.map((x, i) => 'hoàn thành đủ <b>' + x.count + ' mục tiêu</b> → ' + (i ? 'thêm ' : 'tự cộng ') + '<b>+' + x.muffin + ' Muffin thường</b>').join('; ') + ' (mỗi mốc 1 lần/ngày). Bỏ tick xuống dưới mốc thì thưởng mốc đó bị trừ lại.</li>' +
@@ -1341,6 +1365,7 @@
       case 'loan-pay': openLoanPay(); break;
       case 'sprint-start': doSprintStart(); break;
       case 'sprint-claim': doSprintClaim(); break;
+      case 'salvage': openSalvage(el.dataset.item); break;
       case 'use': {
         const it = M.ITEM[el.dataset.item];
         commit(M.useItem(state, it.id, ctx()), 'Đã dùng "' + it.bagName + '". Chúc vui!');
