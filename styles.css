@@ -386,6 +386,26 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .habit .prog { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; color: var(--muted); margin: 0 2px 6px; }
 .habit .prog b { color: var(--ink); }
 .habit.cnt .bar { margin-bottom: 12px; }
+/* Thẻ thói quen thu gọn 1 dòng, bấm tên để mở */
+.card.habit { padding: 8px 10px 8px 8px; }
+.card.habit + .card.habit { margin-top: 8px; }
+.ht { flex: none; width: 44px; height: 44px; border: 0; background: none; padding: 0; display: grid; place-items: center; }
+.ht i { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--cb); display: grid; place-items: center; }
+.ht.done i { background: var(--ok); border-color: var(--ok); }
+.ht.done i::after { content: ''; width: 6px; height: 11px; border: solid var(--card); border-width: 0 2.6px 2.6px 0; transform: rotate(45deg) translate(-1px, -1px); }
+.hn { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; border: 0; background: none; padding: 4px 0; color: inherit; font: inherit; text-align: left; min-height: 44px; }
+.hn b { font-size: 16px; }
+.hn .chev { color: var(--muted); display: grid; transition: transform .2s; }
+.hn .chev svg { width: 16px; height: 16px; }
+.habit.op .hn .chev { transform: rotate(90deg); }
+.habit.op .week { margin: 8px 4px 10px; }
+.habit .next { margin: 0 4px; }
+.ha { display: flex; justify-content: flex-end; gap: 2px; margin-top: 6px; }
+/* Giữ rồi kéo để đổi chỗ */
+.card.habit { position: relative; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; transition: transform .15s; }
+.card.habit.drag { z-index: 5; transition: none; box-shadow: 0 10px 28px rgba(0, 0, 0, .35); border-color: var(--ok); }
+body.hdragging { cursor: grabbing; }
+.habit .claim-box { margin-top: 6px; }
 
 /* ---------------- Túi đồ ---------------- */
 .fund { background: var(--hero-bg); color: var(--hero-ink); border-radius: 26px; padding: 18px 20px; }

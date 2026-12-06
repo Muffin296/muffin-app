@@ -3,7 +3,7 @@
   'use strict';
   const M = window.MuffinRules;
   const R = M.RULES;
-  const APP_VERSION = '1.19.0';
+  const APP_VERSION = '1.20.0';
   const KEY = 'muffin.state';
   const BK_KEY = 'muffin.backups';
   const THEME_KEY = 'muffin.theme';
@@ -134,7 +134,7 @@
   const goalToday = () => M.goalDayKey(Date.now()); // mục tiêu đổi ngày lúc 4h sáng
   let lastGoalDay = goalToday();
   let lastToday = todayKey();
-  const ui = { statsRange: 7, statsFrom: null, statsTo: null, logLimit: 60, bump: false, goalDate: lastGoalDay, shopGroup: 'small', streakTab: 'day', habitKind: 'streak' };
+  const ui = { statsRange: 7, statsFrom: null, statsTo: null, logLimit: 60, bump: false, goalDate: lastGoalDay, shopGroup: 'small', streakTab: 'day', habitKind: 'streak', habitOpen: null };
   state = M.pruneGoalDays(state, lastToday);
 
   function ctx() {
@@ -849,6 +849,7 @@
       '<p class="hk-note" id="hkNote">' + HK_NOTE[ui.habitKind] + '</p></section>';
     if (!state.habits.length) return h + '<section class="card empty">Chưa có thói quen nào</section>';
     state.habits.forEach((hb) => {
+      const open = ui.habitOpen === hb.id;
       const info = M.habitMilestones(hb, t);
       const cnt = info.kind === 'count';
       const unit = cnt ? ' lần' : ' ngày';
@@ -870,18 +871,20 @@
           '<span>' + (d === t ? 'Nay' : weekday(d)) + '</span><i></i></button>';
       }
       const doneToday = !!done[t];
-      h += '<section class="card habit' + (cnt ? ' cnt' : '') + '"><div class="hh"><div class="ttl"><b>' + esc(hb.name) + '</b><div class="kind">' + (cnt ? 'Số lần' : 'Chuỗi ngày') + '</div></div>' +
-        '<span class="pill ok">' + (cnt ? ICON.tally : ICON.sprout) + info.count + unit + '</span>' +
-        ib('data-act="habit-del" data-id="' + esc(hb.id) + '"', ICON.trash, 'Xóa thói quen ' + hb.name, 'plain') + '</div>' +
-        '<div class="week">' + week + '</div>' +
-        (cnt && next ? '<div class="prog"><span>Tới mốc ' + next.at + ' lần</span><b>' + info.count + '/' + next.at + '</b></div>' + bar(info.count, next.at, null, 'Tiến độ tới mốc ' + next.at + ' lần') : '') +
-        '<button type="button" class="btn block ' + (doneToday ? 'done-soft' : 'pri') + '" data-act="habit-toggle" data-id="' + esc(hb.id) + '" data-day="' + t + '" aria-pressed="' + doneToday + '">' +
-        (cnt ? (doneToday ? ICON.check + 'Đã tính hôm nay' : ICON.plus + 'Thêm 1 lần hôm nay') : (doneToday ? ICON.check + 'Đã xong hôm nay' : 'Xong hôm nay')) + '</button>' +
+      const id = esc(hb.id);
+      // Thu gọn: 1 dòng (tick hôm nay, tên, số); bấm tên để mở tuần, mốc, dời chỗ, xóa
+      h += '<section class="card habit' + (cnt ? ' cnt' : '') + (open ? ' op' : '') + '" data-hid="' + id + '"><div class="hh">' +
+        '<button type="button" class="ht' + (doneToday ? ' done' : '') + '" data-act="habit-toggle" data-id="' + id + '" data-day="' + t + '" aria-pressed="' + doneToday + '" aria-label="' + esc(hb.name) + ': ' + (cnt ? 'thêm 1 lần hôm nay' : 'xong hôm nay') + '"><i></i></button>' +
+        '<button type="button" class="hn" data-act="habit-open" data-id="' + id + '" aria-expanded="' + open + '"><span class="ttl"><b>' + esc(hb.name) + '</b><span class="kind">' + (cnt ? 'Số lần' : 'Chuỗi ngày') + (next ? ' · mốc ' + next.at : '') + '</span></span>' +
+        '<span class="pill ok">' + (cnt ? ICON.tally : ICON.sprout) + info.count + unit + '</span><span class="chev">' + ICON.chev + '</span></button></div>' +
+        (open ? '<div class="week">' + week + '</div>' +
+          (cnt && next ? '<div class="prog"><span>Tới mốc ' + next.at + ' lần</span><b>' + info.count + '/' + next.at + '</b></div>' + bar(info.count, next.at, null, 'Tiến độ tới mốc ' + next.at + ' lần') : '') +
+          (next ? '<p class="next">Mốc ' + next.at + unit + ': ' + esc(M.rewardText(next.reward)) + '</p>' : '') +
+          '<div class="ha">' + ib('data-act="habit-del" data-id="' + id + '"', ICON.trash, 'Xóa thói quen ' + hb.name, 'plain') + '</div>' : '') +
         ready.map((m) => '<div class="claim-box"><span>Mốc ' + m.at + (cnt ? ' lần' : '') + ': ' + esc(M.rewardText(m.reward)) + '</span>' +
           (m.reward.choice
             ? m.reward.choice.map((c) => '<button type="button" class="btn sm" data-act="claim-habit" data-id="' + esc(hb.id) + '" data-at="' + m.at + '" data-choice="' + c + '">' + esc(M.choiceName(c)) + '</button>').join('')
             : '<button type="button" class="btn sm" data-act="claim-habit" data-id="' + esc(hb.id) + '" data-at="' + m.at + '">Nhận</button>') + '</div>').join('') +
-        (next ? '<p class="next">Mốc ' + next.at + unit + ': ' + esc(M.rewardText(next.reward)) + '</p>' : '') +
         '</section>';
     });
     return h;
@@ -1337,6 +1340,79 @@
   }
 
   /* ================= Xử lý hành động ================= */
+  // Giữ thẻ thói quen ~0,4s rồi kéo lên/xuống để đổi chỗ
+  (function habitDrag() {
+    let timer = null, d = null, eatClick = 0;
+    const docY = (y) => y + window.scrollY;
+    const cancelWait = () => { clearTimeout(timer); timer = null; };
+    function layout(y) {
+      d.y = y;
+      const dy = docY(y) - d.startY;
+      d.card.style.transform = 'translateY(' + dy + 'px)';
+      const mid = d.tops[d.from] + d.hs[d.from] / 2 + dy;
+      let to = d.from;
+      d.cards.forEach((c, i) => {
+        const m = d.tops[i] + d.hs[i] / 2;
+        if (i < d.from && mid < m && to === d.from) to = i; // thẻ trên cùng mà tâm đã vượt qua
+        if (i > d.from && mid > m) to = i;
+      });
+      d.to = to;
+      const shift = d.hs[d.from] + d.gap;
+      d.cards.forEach((c, i) => {
+        if (i === d.from) return;
+        const off = (i > d.from && i <= to) ? -shift : (i < d.from && i >= to) ? shift : 0;
+        c.style.transform = off ? 'translateY(' + off + 'px)' : '';
+      });
+    }
+    function autoScroll() {
+      if (!d) return;
+      const edge = 70, v = d.y < edge ? -8 : d.y > window.innerHeight - edge - 90 ? 8 : 0; // 90: chừa thanh điều hướng dưới
+      if (v) { window.scrollBy(0, v); layout(d.y); }
+      d.raf = requestAnimationFrame(autoScroll);
+    }
+    function start(card, y) {
+      const cards = [...document.querySelectorAll('.card.habit')];
+      if (cards.length < 2) return;
+      const rs = cards.map((c) => c.getBoundingClientRect());
+      d = { card: card, cards: cards, from: cards.indexOf(card), to: cards.indexOf(card), startY: docY(y), y: y,
+        tops: rs.map((r) => docY(r.top)), hs: rs.map((r) => r.height), gap: rs.length > 1 ? rs[1].top - rs[0].bottom : 8 };
+      document.body.classList.add('hdragging');
+      card.classList.add('drag');
+      if (navigator.vibrate) navigator.vibrate(10);
+      d.raf = requestAnimationFrame(autoScroll);
+    }
+    function end() {
+      cancelWait();
+      if (!d) return;
+      cancelAnimationFrame(d.raf);
+      const x = d; d = null;
+      document.body.classList.remove('hdragging');
+      eatClick = Date.now();
+      if (x.to !== x.from) commit(M.moveHabit(state, x.card.dataset.hid, x.to));
+      else x.cards.forEach((c) => { c.style.transform = ''; c.classList.remove('drag'); });
+    }
+    document.addEventListener('pointerdown', (ev) => {
+      const card = ev.target.closest('.card.habit');
+      if (!card || ev.button > 0 || ev.target.closest('.week, .claim-box, .ha')) return;
+      const sx = ev.clientX, sy = ev.clientY;
+      cancelWait();
+      timer = setTimeout(() => { timer = null; start(card, sy); }, 400);
+      const move = (e) => {
+        if (d) { layout(e.clientY); return; }
+        if (timer && Math.hypot(e.clientX - sx, e.clientY - sy) > 8) cancelWait(); // đang cuộn trang
+      };
+      const up = () => { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up); end(); };
+      document.addEventListener('pointermove', move);
+      document.addEventListener('pointerup', up);
+      document.addEventListener('pointercancel', up);
+    });
+    // Đang kéo thì không cho trang cuộn (iPhone)
+    document.addEventListener('touchmove', (e) => { if (d) e.preventDefault(); }, { passive: false });
+    // Thả tay sau khi kéo không tính là bấm (không mở thẻ, không tick)
+    document.addEventListener('click', (e) => { if (Date.now() - eatClick < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
+    document.addEventListener('contextmenu', (e) => { if (e.target.closest('.card.habit')) e.preventDefault(); });
+  })();
+
   document.addEventListener('click', async (ev) => {
     const el = ev.target.closest('[data-act]');
     if (!el || el.disabled) return;
@@ -1383,6 +1459,7 @@
         else toast(res.error, 'error');
         break;
       }
+      case 'habit-open': ui.habitOpen = ui.habitOpen === el.dataset.id ? null : el.dataset.id; render(); break;
       case 'habit-toggle': commit(M.toggleHabitDay(state, el.dataset.id, el.dataset.day, t)); break;
       case 'habit-del': {
         const hb = state.habits.find((x) => x.id === el.dataset.id);

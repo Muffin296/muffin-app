@@ -204,8 +204,8 @@
       BAN_DAYS: 60,         // trả xong mà trễ hạn: 60 ngày sau mới được ứng lại
     },
     // Tuần Cày: đặt cọc 30 Muffin, 7 ngày liền học ở nhà 10 phút = 1 Muffin.
-    // Ngày nào cũng học ở nhà đủ 150 phút thì cuối tuần nhận lại cọc + thưởng 30; hụt 1 ngày thì mất cọc.
-    SPRINT: { DAYS: 7, DEPOSIT: 30, BONUS: 30, MIN_HOME: 150, HOME_RATE: 10 },
+    // Ngày nào cũng học ở nhà đủ 150 phút thì cuối tuần nhận lại cọc + thưởng 20; hụt 1 ngày thì mất cọc.
+    SPRINT: { DAYS: 7, DEPOSIT: 30, BONUS: 20, MIN_HOME: 150, HOME_RATE: 10 },
     // Phân rã: đổi 1 món trong Túi Đồ ngược lại thành Muffin, theo % giá Cửa hàng (làm tròn xuống).
     // Vào Kho 80% (chỉ dùng mua đồ) hoặc vào Muffin thường 60% (đổi được phút giải trí).
     // Không tính vào mốc gửi Kho trong ngày, không có thưởng Heo Đất, không tính là Muffin kiếm được.
@@ -796,6 +796,7 @@
     entry.sprint = clone(s.sprint); entry.win = si.allOk ? 1 : 0;
     s.sprint = null;
     if (si.allOk) {
+      entry.bonus = S.BONUS;
       s.muffin += S.DEPOSIT; // trả lại cọc
       ensureDay(s, today).earned += S.BONUS;
       earn(s, S.BONUS, entry, today);
@@ -803,6 +804,9 @@
     pushLog(s, entry);
     return ok(s, entry);
   }
+
+  // Bản trước v1.20 không lưu entry.bonus, lúc đó thưởng là 30
+  function sprintBonus(e) { return e.bonus != null ? e.bonus : 30; }
 
   /* ---------- Hộp Huyền Thoại ---------- */
   // Hộp tính theo từng ngày: đủ HOME_MINUTES_PER_DAY phút ở nhà trong ngày `today` và chưa mở hôm đó.
@@ -1081,6 +1085,15 @@
     const before = s.habits.length;
     s.habits = s.habits.filter((h) => h.id !== habitId);
     if (s.habits.length === before) return fail('Không tìm thấy thói quen.');
+    return ok(s);
+  }
+  // Đưa thói quen tới vị trí `to` (kéo thả trong tab Thói quen)
+  function moveHabit(state, habitId, to) {
+    const s = clone(state);
+    const i = s.habits.findIndex((x) => x.id === habitId);
+    if (i < 0) return fail('Không tìm thấy thói quen.');
+    if (!(Number.isInteger(to) && to >= 0 && to < s.habits.length)) return fail('Vị trí không hợp lệ.');
+    s.habits.splice(to, 0, s.habits.splice(i, 1)[0]);
     return ok(s);
   }
   // Tick / bỏ tick một ngày (hôm nay và HABIT_TICK_BACK_DAYS ngày trước)
@@ -1414,12 +1427,13 @@
         const S = RULES.SPRINT;
         if (s.sprint) return 'Đang có Tuần Cày khác, không hoàn tác được.';
         if (e.win) {
-          const keep = S.BONUS - (e.loanPay || 0);
+          const B = sprintBonus(e);
+          const keep = B - (e.loanPay || 0);
           if (s.muffin < keep + S.DEPOSIT) return 'Cần trừ lại ' + (keep + S.DEPOSIT) + ' Muffin thường nhưng chỉ còn ' + s.muffin + '.';
-          const err = unearn(s, S.BONUS, e);
+          const err = unearn(s, B, e);
           if (err) return err;
           s.muffin -= S.DEPOSIT;
-          clampDown(ensureDay(s, e.date), 'earned', S.BONUS);
+          clampDown(ensureDay(s, e.date), 'earned', B);
         }
         s.sprint = clone(e.sprint);
         return null;
@@ -1497,7 +1511,7 @@
       case 'loan': return 'Ứng trước "' + ITEM[e.item].name + '" (Kho -' + e.fromKho + ', nợ ' + e.total + ', hạn ' + shortDate(e.due) + ')';
       case 'loanPay': return 'Trả nợ ' + e.amount + ' Muffin';
       case 'sprintStart': return 'Bắt đầu Tuần Cày (cọc ' + RULES.SPRINT.DEPOSIT + ')';
-      case 'sprintEnd': return e.win ? 'Xong Tuần Cày 7/7 → nhận lại cọc ' + RULES.SPRINT.DEPOSIT + ' + thưởng ' + RULES.SPRINT.BONUS + ' 🧁' : 'Kết thúc Tuần Cày, mất cọc ' + RULES.SPRINT.DEPOSIT;
+      case 'sprintEnd': return e.win ? 'Xong Tuần Cày 7/7 → nhận lại cọc ' + RULES.SPRINT.DEPOSIT + ' + thưởng ' + sprintBonus(e) + ' 🧁' : 'Kết thúc Tuần Cày, mất cọc ' + RULES.SPRINT.DEPOSIT;
       case 'convert': return 'Đổi ' + e.amount + ' Muffin → ' + e.minutes + ' phút giải trí';
       case 'buy': return 'Đổi "' + ITEM[e.item].name + '" (Kho -' + e.fromKho + ', Thường -' + e.fromMuffin + ')';
       case 'use': return 'Dùng "' + ITEM[e.item].bagName + '"';
@@ -1640,7 +1654,7 @@
     logMinutes, deposit, convertFun, purchasePreview, buyItem, useItem, salvageQuote, salvageItem, spendFun, funUseInfo,
     boxInfo, pickBoxReward, openBox,
     computeDayStreak, computeHabitStreak, milestoneStatus, claimDayMilestone, claimHabitMilestone, habitMilestones, habitCount, isCountHabit, choiceName,
-    addHabit, renameHabit, removeHabit, toggleHabitDay, funConvertInfo,
+    addHabit, renameHabit, removeHabit, moveHabit, toggleHabitDay, funConvertInfo,
     goalsOf, planDates, addGoals, editGoal, removeGoal, toggleGoal, goalBonusInfo, copyGoals, pruneGoalDays,
     addTasks, editTask, removeTask, addTasksToDay,
     deleteEntry, undoLast, describeEntry, rewardText,
