@@ -3,7 +3,7 @@
   'use strict';
   const M = window.MuffinRules;
   const R = M.RULES;
-  const APP_VERSION = '1.20.0';
+  const APP_VERSION = '1.20.1';
   const KEY = 'muffin.state';
   const BK_KEY = 'muffin.backups';
   const THEME_KEY = 'muffin.theme';
@@ -878,9 +878,8 @@
         '<button type="button" class="hn" data-act="habit-open" data-id="' + id + '" aria-expanded="' + open + '"><span class="ttl"><b>' + esc(hb.name) + '</b><span class="kind">' + (cnt ? 'Số lần' : 'Chuỗi ngày') + (next ? ' · mốc ' + next.at : '') + '</span></span>' +
         '<span class="pill ok">' + (cnt ? ICON.tally : ICON.sprout) + info.count + unit + '</span><span class="chev">' + ICON.chev + '</span></button></div>' +
         (open ? '<div class="week">' + week + '</div>' +
-          (cnt && next ? '<div class="prog"><span>Tới mốc ' + next.at + ' lần</span><b>' + info.count + '/' + next.at + '</b></div>' + bar(info.count, next.at, null, 'Tiến độ tới mốc ' + next.at + ' lần') : '') +
-          (next ? '<p class="next">Mốc ' + next.at + unit + ': ' + esc(M.rewardText(next.reward)) + '</p>' : '') +
-          '<div class="ha">' + ib('data-act="habit-del" data-id="' + id + '"', ICON.trash, 'Xóa thói quen ' + hb.name, 'plain') + '</div>' : '') +
+          (cnt && next ? bar(info.count, next.at, null, 'Tiến độ tới mốc ' + next.at + ' lần') : '') +
+          '<div class="ha">' + (next ? '<p class="next">Mốc ' + next.at + unit + ': ' + esc(M.rewardText(next.reward)) + '</p>' : '<p class="next">Đã qua mọi mốc</p>') + ib('data-act="habit-del" data-id="' + id + '"', ICON.trash, 'Xóa thói quen ' + hb.name, 'plain') + '</div>' : '') +
         ready.map((m) => '<div class="claim-box"><span>Mốc ' + m.at + (cnt ? ' lần' : '') + ': ' + esc(M.rewardText(m.reward)) + '</span>' +
           (m.reward.choice
             ? m.reward.choice.map((c) => '<button type="button" class="btn sm" data-act="claim-habit" data-id="' + esc(hb.id) + '" data-at="' + m.at + '" data-choice="' + c + '">' + esc(M.choiceName(c)) + '</button>').join('')
