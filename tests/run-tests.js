@@ -883,7 +883,7 @@ test('Thói quen Số lần: cộng dồn, bỏ ngày không về 0, mỗi mốc
   assert.strictEqual(M.habitMilestones(s.habits[0], M.addDays(T0, 2)).count, 2);
   const mu2 = s.muffin;
   const r = M.claimHabitMilestone(s, id, 2, null, T0, ctx('2026-11-19 09:00'));
-  assert.ok(r.ok); assert.strictEqual(r.state.muffin, mu2 + 4); assert.strictEqual(r.entry.kind, 'count');
+  assert.ok(r.ok); assert.strictEqual(r.state.muffin, mu2 + 2); assert.strictEqual(r.entry.kind, 'count');
   assert.ok(M.describeEntry(r.entry).includes('mốc 2 lần'));
   assert.ok(!M.claimHabitMilestone(r.state, id, 2, null, T0, ctx('2026-11-19 09:01')).ok); // đã nhận
   assert.ok(!M.claimHabitMilestone(r.state, id, 4, null, T0, ctx('2026-11-19 09:02')).ok); // chưa tới
@@ -892,12 +892,13 @@ test('Thói quen Số lần: cộng dồn, bỏ ngày không về 0, mỗi mốc
   s2 = must(M.toggleHabitDay(s2, id, T0, T0));
   assert.strictEqual(M.habitMilestones(s2.habits[0], T0).ms.find((m) => m.at === 2).status, 'claimed');
 });
-test('Thói quen Số lần: bảng thưởng, lựa chọn 60 Muffin, thưởng Muffin và mốc lặp sau 50', () => {
+test('Thói quen Số lần: bảng thưởng chỉ có Muffin, mốc lặp sau 50', () => {
   const T0 = '2026-11-19';
-  const exp = { 2: '4 Muffin', 4: '4 Muffin', 6: '6 Muffin', 8: '6 Muffin', 10: '8 Muffin',
-    12: '10 Muffin', 14: '10 Muffin', 16: '12 Muffin', 18: '15 Muffin',
-    20: 'Đồ ăn/uống <60k HOẶC Net 2 tiếng HOẶC 60 Muffin', 25: '25 Muffin', 30: 'Mua đồ <100k', 35: 'Mua đồ <100k',
-    40: 'Mua đồ <150k', 45: '25 Muffin', 50: 'Mua đồ <250k' };
+  const exp = { 2: '2 Muffin', 4: '2 Muffin', 6: '3 Muffin', 8: '3 Muffin', 10: '4 Muffin',
+    12: '5 Muffin', 14: '5 Muffin', 16: '6 Muffin', 18: '8 Muffin',
+    20: '15 Muffin', 25: '12 Muffin', 30: '15 Muffin', 35: '15 Muffin',
+    40: '20 Muffin', 45: '15 Muffin', 50: '25 Muffin' };
+  assert.ok(R.HABIT_COUNT_REWARDS.every((m) => Object.keys(m.reward).join() === 'muffin'), 'chỉ được thưởng Muffin');
   Object.keys(exp).forEach((at) => {
     const m = R.HABIT_COUNT_REWARDS.find((x) => x.at === +at);
     assert.ok(m, 'thiếu mốc ' + at); assert.strictEqual(M.rewardText(m.reward), exp[at]);
@@ -908,30 +909,27 @@ test('Thói quen Số lần: bảng thưởng, lựa chọn 60 Muffin, thưởng
   s.habits[0].done = Array.from({ length: 56 }, (_, i) => M.addDays(T0, -i)).sort();
   const ms = M.habitMilestones(s.habits[0], T0).ms;
   assert.deepStrictEqual(ms.filter((m) => m.at > 50).map((m) => [m.at, m.status]), [[53, 'ready'], [56, 'ready'], [59, 'locked']]);
-  // Mốc 20: chọn 60 Muffin
+  // Mốc 20: 15 Muffin, không cần chọn
   const fun0 = s.fun, mu20 = s.muffin;
-  assert.ok(!M.claimHabitMilestone(s, id, 20, null, T0, ctx('2026-11-19 09:00')).ok);
-  assert.ok(!M.claimHabitMilestone(s, id, 20, 'fun120', T0, ctx('2026-11-19 09:00')).ok);
-  const c20 = M.claimHabitMilestone(s, id, 20, 'muffin60', T0, ctx('2026-11-19 09:00'));
-  assert.ok(c20.ok); assert.strictEqual(c20.state.muffin, mu20 + 60); assert.strictEqual(c20.state.fun, fun0);
-  assert.ok(M.describeEntry(c20.entry).endsWith('60 Muffin'));
+  const c20 = M.claimHabitMilestone(s, id, 20, null, T0, ctx('2026-11-19 09:00'));
+  assert.ok(c20.ok); assert.strictEqual(c20.state.muffin, mu20 + 15); assert.strictEqual(c20.state.fun, fun0);
+  assert.ok(M.describeEntry(c20.entry).endsWith('15 Muffin'));
   const u20 = M.undoLast(c20.state); assert.ok(u20.ok); assert.strictEqual(u20.state.muffin, mu20);
-  const c20b = M.claimHabitMilestone(s, id, 20, 'food', T0, ctx('2026-11-19 09:00'));
-  assert.strictEqual(c20b.state.inventory.food, (s.inventory.food || 0) + 1);
-  // Mốc 25 và mốc lặp 53: +25 Muffin thường, hoàn tác trừ lại
+  // Mốc 25 và mốc lặp 53: +12 và +15 Muffin thường, hoàn tác trừ lại
   const mu0 = s.muffin;
   const c25 = M.claimHabitMilestone(s, id, 25, null, T0, ctx('2026-11-19 10:00'));
-  assert.strictEqual(c25.state.muffin, mu0 + 25);
-  assert.strictEqual(c25.state.days[T0].earned, 25);
+  assert.strictEqual(c25.state.muffin, mu0 + 12);
+  assert.strictEqual(c25.state.days[T0].earned, 12);
   const c53 = M.claimHabitMilestone(c25.state, id, 53, null, T0, ctx('2026-11-19 10:01'));
-  assert.ok(c53.ok); assert.strictEqual(c53.state.muffin, mu0 + 50);
+  assert.ok(c53.ok); assert.strictEqual(c53.state.muffin, mu0 + 27);
   assert.ok(!M.claimHabitMilestone(c53.state, id, 59, null, T0, ctx('2026-11-19 10:02')).ok);
   const u = M.undoLast(c53.state);
-  assert.ok(u.ok); assert.strictEqual(u.state.muffin, mu0 + 25);
+  assert.ok(u.ok); assert.strictEqual(u.state.muffin, mu0 + 12);
   assert.strictEqual(M.habitMilestones(u.state.habits[0], T0).ms.find((m) => m.at === 53).status, 'ready');
-  // Mốc 50: thẻ mua <250k
+  // Mốc 50: 25 Muffin, không có món
   const c50 = M.claimHabitMilestone(s, id, 50, null, T0, ctx('2026-11-19 10:03'));
-  assert.strictEqual(c50.state.inventory.buy250, (s.inventory.buy250 || 0) + 1);
+  assert.strictEqual(c50.state.muffin, mu0 + 25);
+  assert.deepStrictEqual(c50.state.inventory, s.inventory);
 });
 test('Thói quen chuỗi vẫn như cũ khi có thêm kiểu Số lần', () => {
   const T0 = '2026-11-19';
@@ -990,12 +988,12 @@ test('Ứng Trước: cần nửa giá, lãi theo kỳ hạn 7/14/30 ngày', () 
   s.kho = 450;
   const q = M.loanQuote(s, 'buy1m', '2026-11-20');
   assert.ok(q.can); assert.strictEqual(q.short, 327);
-  assert.deepStrictEqual(q.terms.map((t) => [t.days, t.pct, t.total, t.perDay]), [[7, 2, 334, 48], [14, 4, 341, 25], [30, 6, 347, 12]]);
+  assert.deepStrictEqual(q.terms.map((t) => [t.days, t.pct, t.total, t.perDay]), [[7, 3, 337, 49], [14, 6, 347, 25], [30, 8, 354, 12]]);
   const r = M.takeLoan(s, 'buy1m', 2, ctx('2026-11-20 09:00'));
   assert.ok(r.ok);
   s = r.state;
   assert.strictEqual(s.kho, 0); assert.strictEqual(s.inventory.buy1m, 1);
-  assert.strictEqual(s.loan.total, 347); assert.strictEqual(s.loan.due, '2026-12-20');
+  assert.strictEqual(s.loan.total, 354); assert.strictEqual(s.loan.due, '2026-12-20');
   assert.ok(!M.takeLoan(s, 'buy100', 0, ctx('2026-11-20 09:01')).ok); // chỉ 1 khoản nợ
   assert.ok(!M.startHeo(s, 'buy100', ctx('2026-11-20 09:01')).ok);    // đang nợ không nuôi Heo
   assert.strictEqual(M.funConvertInfo(s, '2026-11-20').maxMin, 60);   // giới hạn còn nửa
@@ -1029,17 +1027,17 @@ test('Ứng Trước: 50% Muffin kiếm được tự trả nợ, số lẻ cộ
 });
 test('Ứng Trước: trả xong đúng hạn thì lần sau giảm lãi 1 bậc', () => {
   let s = fresh(); s.kho = 100; s.muffin = 60;
-  s = must(M.takeLoan(s, 'buy150', 0, ctx('2026-11-20 09:00'))); // thiếu 50, 7 ngày 2% → 51
-  assert.strictEqual(s.loan.total, 51);
-  assert.ok(!M.payLoan(s, 52, ctx('2026-11-21 09:00')).ok);
+  s = must(M.takeLoan(s, 'buy150', 0, ctx('2026-11-20 09:00'))); // thiếu 50, 7 ngày 3% → 52
+  assert.strictEqual(s.loan.total, 52);
+  assert.ok(!M.payLoan(s, 53, ctx('2026-11-21 09:00')).ok);
   s = must(M.payLoan(s, 40, ctx('2026-11-21 09:00')));
-  const r = M.payLoan(s, 11, ctx('2026-11-22 09:00'));
+  const r = M.payLoan(s, 12, ctx('2026-11-22 09:00'));
   assert.ok(r.ok); assert.ok(r.entry.loanClosed.onTime);
   s = r.state;
   assert.strictEqual(s.loan, null); assert.strictEqual(s.credit.discount, true);
   s.kho = 400;
   const q = M.loanQuote(s, 'buy500', '2026-11-22');
-  assert.deepStrictEqual(q.terms.map((t) => t.pct), [0, 2, 4]);
+  assert.deepStrictEqual(q.terms.map((t) => t.pct), [0, 3, 6]);
   s = must(M.takeLoan(s, 'buy500', 0, ctx('2026-11-22 10:00')));
   assert.strictEqual(s.loan.total, 44); assert.strictEqual(s.credit.discount, false);
   // khoản nợ đã đóng thì lần trả cuối không hoàn tác được
@@ -1047,16 +1045,16 @@ test('Ứng Trước: trả xong đúng hạn thì lần sau giảm lãi 1 bậc
 });
 test('Ứng Trước: quá hạn cộng 5%/tuần, khoá đổi phút, trả xong bị cấm ứng 60 ngày', () => {
   let s = fresh(); s.kho = 400; s.muffin = 200;
-  s = must(M.takeLoan(s, 'buy700', 0, ctx('2026-11-01 09:00'))); // thiếu 155, 7 ngày 2% → 159, hạn 08/11
-  assert.strictEqual(s.loan.total, 159); assert.strictEqual(s.loan.due, '2026-11-08');
+  s = must(M.takeLoan(s, 'buy700', 0, ctx('2026-11-01 09:00'))); // thiếu 155, 7 ngày 3% → 160, hạn 08/11
+  assert.strictEqual(s.loan.total, 160); assert.strictEqual(s.loan.due, '2026-11-08');
   assert.strictEqual(M.loanInfo(s, '2026-11-08').overdue, false);
   const li = M.loanInfo(s, '2026-11-09');
-  assert.ok(li.overdue); assert.strictEqual(li.penalty, 8); assert.strictEqual(li.owed, 167);
+  assert.ok(li.overdue); assert.strictEqual(li.penalty, 8); assert.strictEqual(li.owed, 168);
   assert.strictEqual(M.loanInfo(s, '2026-11-16').penalty, 16); // sang tuần thứ 2
   s = must(M.deposit(s, 5, ctx('2026-11-09 09:00')));
   const cv = M.convertFun(s, 1, ctx('2026-11-09 09:01'));
   assert.ok(!cv.ok && /quá hạn/.test(cv.error));
-  const r = M.payLoan(s, 167, ctx('2026-11-09 10:00'));
+  const r = M.payLoan(s, 168, ctx('2026-11-09 10:00'));
   assert.ok(r.ok); assert.strictEqual(r.entry.loanClosed.onTime, false);
   assert.strictEqual(r.state.credit.banUntil, '2027-01-08');
   r.state.kho = 400;
