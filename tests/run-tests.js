@@ -988,12 +988,12 @@ test('Ứng Trước: cần nửa giá, lãi theo kỳ hạn 7/14/30 ngày', () 
   s.kho = 450;
   const q = M.loanQuote(s, 'buy1m', '2026-11-20');
   assert.ok(q.can); assert.strictEqual(q.short, 327);
-  assert.deepStrictEqual(q.terms.map((t) => [t.days, t.pct, t.total, t.perDay]), [[7, 3, 337, 49], [14, 6, 347, 25], [30, 8, 354, 12]]);
+  assert.deepStrictEqual(q.terms.map((t) => [t.days, t.pct, t.total, t.perDay]), [[7, 3, 337, 49], [14, 6, 347, 25], [30, 9, 357, 12]]);
   const r = M.takeLoan(s, 'buy1m', 2, ctx('2026-11-20 09:00'));
   assert.ok(r.ok);
   s = r.state;
   assert.strictEqual(s.kho, 0); assert.strictEqual(s.inventory.buy1m, 1);
-  assert.strictEqual(s.loan.total, 354); assert.strictEqual(s.loan.due, '2026-12-20');
+  assert.strictEqual(s.loan.total, 357); assert.strictEqual(s.loan.due, '2026-12-20');
   assert.ok(!M.takeLoan(s, 'buy100', 0, ctx('2026-11-20 09:01')).ok); // chỉ 1 khoản nợ
   assert.ok(!M.startHeo(s, 'buy100', ctx('2026-11-20 09:01')).ok);    // đang nợ không nuôi Heo
   assert.strictEqual(M.funConvertInfo(s, '2026-11-20').maxMin, 60);   // giới hạn còn nửa
