@@ -197,7 +197,7 @@
       TERMS: [ // tự chọn kỳ hạn
         { days: 7, pct: 3 },
         { days: 14, pct: 6 },
-        { days: 30, pct: 8 },
+        { days: 30, pct: 9 },
       ],
       REPAY_SHARE: 0.5,     // 50% Muffin kiếm được tự trả nợ
       LATE_PCT_PER_WEEK: 5, // quá hạn: mỗi tuần (tính cả tuần chưa trọn) cộng thêm 5% khoản nợ ban đầu
