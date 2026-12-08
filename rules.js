@@ -124,27 +124,27 @@
       { at: 100, reward: { item: 'buy1m' } },            // Mua đồ <1tr
     ],
     // Thói quen kiểu Số lần: cộng dồn số ngày đã làm (mỗi ngày tối đa 1 lần), bỏ ngày không về 0.
-    // Mỗi mốc chỉ nhận 1 lần. Lựa chọn 'muffinN' = N Muffin thường.
+    // Mỗi mốc chỉ nhận 1 lần. Chỉ thưởng Muffin thường, không có món (v1.21: luôn thấp hơn Chuỗi thói quen).
     HABIT_COUNT_REWARDS: [
-      { at: 2,  reward: { muffin: 4 } },
-      { at: 4,  reward: { muffin: 4 } },
-      { at: 6,  reward: { muffin: 6 } },
-      { at: 8,  reward: { muffin: 6 } },
-      { at: 10, reward: { muffin: 8 } },
-      { at: 12, reward: { muffin: 10 } },
-      { at: 14, reward: { muffin: 10 } },
-      { at: 16, reward: { muffin: 12 } },
-      { at: 18, reward: { muffin: 15 } },
-      { at: 20, reward: { choice: ['food', 'net', 'muffin60'] } }, // Đồ ăn/uống <60k HOẶC Net 2 tiếng HOẶC 60 Muffin
-      { at: 25, reward: { muffin: 25 } },
-      { at: 30, reward: { item: 'buy100' } },
-      { at: 35, reward: { item: 'buy100' } },
-      { at: 40, reward: { item: 'buy150' } },
-      { at: 45, reward: { muffin: 25 } },
-      { at: 50, reward: { item: 'buy250' } },
+      { at: 2,  reward: { muffin: 2 } },
+      { at: 4,  reward: { muffin: 2 } },
+      { at: 6,  reward: { muffin: 3 } },
+      { at: 8,  reward: { muffin: 3 } },
+      { at: 10, reward: { muffin: 4 } },
+      { at: 12, reward: { muffin: 5 } },
+      { at: 14, reward: { muffin: 5 } },
+      { at: 16, reward: { muffin: 6 } },
+      { at: 18, reward: { muffin: 8 } },
+      { at: 20, reward: { muffin: 15 } },
+      { at: 25, reward: { muffin: 12 } },
+      { at: 30, reward: { muffin: 15 } },
+      { at: 35, reward: { muffin: 15 } },
+      { at: 40, reward: { muffin: 20 } },
+      { at: 45, reward: { muffin: 15 } },
+      { at: 50, reward: { muffin: 25 } },
     ],
-    // Sau mốc 50: cứ thêm 3 lần lại được 25 Muffin thường (53, 56, 59, ...)
-    HABIT_COUNT_REPEAT: { after: 50, every: 3, reward: { muffin: 25 } },
+    // Sau mốc 50: cứ thêm 3 lần lại được 15 Muffin thường (53, 56, 59, ...)
+    HABIT_COUNT_REPEAT: { after: 50, every: 3, reward: { muffin: 15 } },
     // Tick bù thói quen: hôm nay và tối đa 6 ngày trước (đúng 7 ngày hiện trên thẻ)
     HABIT_TICK_BACK_DAYS: 6,
 
@@ -195,9 +195,9 @@
     LOAN: {
       MIN_KHO_RATIO: 0.5,
       TERMS: [ // tự chọn kỳ hạn
-        { days: 7, pct: 2 },
-        { days: 14, pct: 4 },
-        { days: 30, pct: 6 },
+        { days: 7, pct: 3 },
+        { days: 14, pct: 6 },
+        { days: 30, pct: 8 },
       ],
       REPAY_SHARE: 0.5,     // 50% Muffin kiếm được tự trả nợ
       LATE_PCT_PER_WEEK: 5, // quá hạn: mỗi tuần (tính cả tuần chưa trọn) cộng thêm 5% khoản nợ ban đầu
