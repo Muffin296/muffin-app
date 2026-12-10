@@ -3,7 +3,8 @@
   'use strict';
   const M = window.MuffinRules;
   const R = M.RULES;
-  const APP_VERSION = '1.21.1';
+  const HALF_TXT = R.KHO_TIERS.map((x) => x.halfMin).join('/') + ' phút'; // giới hạn khi nuôi Heo Đất / đang nợ
+  const APP_VERSION = '1.21.2';
   const KEY = 'muffin.state';
   const BK_KEY = 'muffin.backups';
   const THEME_KEY = 'muffin.theme';
@@ -688,7 +689,7 @@
     const r = await confirmBox({
       title: 'Chưa đủ mua "' + it.name + '"',
       html: '<p>Còn thiếu <b>' + fmt(p.short) + '</b> Muffin (Kho ' + fmt(state.kho) + ' + thường ' + fmt(state.muffin) + ', giá ' + fmt(it.price) + ').</p><div class="bo-opts">' +
-        opt('heo', ICON.pig, 'kho', 'Nuôi Heo Đất', heoWhy || 'Gửi Kho được thêm ' + R.HEO.BONUS_PCT + '%, giới hạn giải trí còn một nửa', !!heoWhy) +
+        opt('heo', ICON.pig, 'kho', 'Nuôi Heo Đất', heoWhy || 'Gửi Kho được thêm ' + R.HEO.BONUS_PCT + '%, giới hạn giải trí còn ' + HALF_TXT, !!heoWhy) +
         opt('loan', ICON.receipt, 'fl', 'Ứng trước', q.can ? 'Nhận ngay, nợ ' + q.short + ' + lãi từ ' + pctTxt(q.terms[0].pct) : q.reason, !q.can) + '</div>',
       okLabel: 'Đóng', cancel: false,
       onMount: (wrap, done) => wrap.querySelectorAll('[data-x]').forEach((b) => b.addEventListener('click', () => { if (!b.disabled) done(b.dataset.x); })),
@@ -729,7 +730,7 @@
         (q.discount ? '<p class="muted small">Lần trước trả đúng hạn nên lãi giảm 1 bậc.</p>' : '') +
         '<div class="bo-terms">' + q.terms.map((x, i) => '<button type="button" class="bo-term' + (i === pick ? ' on' : '') + '" data-t="' + i + '" aria-pressed="' + (i === pick) + '">' +
           '<span class="d">' + x.days + '<small>ngày</small></span><span><b>Nợ ' + fmt(x.total) + ' <em class="bo-pd">~' + fmt(x.perDay) + '/ngày</em></b><small>Lãi ' + pctTxt(x.pct) + ' · hạn ' + fmtShort(x.due) + '</small></span></button>').join('') + '</div>' +
-        '<p class="muted small" style="margin-top:12px">Trong lúc nợ: 50% Muffin kiếm được tự trả nợ, giới hạn đổi phút giải trí còn một nửa. Quá hạn: cộng 5% mỗi tuần và khoá đổi phút tới khi trả xong.</p>' +
+        '<p class="muted small" style="margin-top:12px">Trong lúc nợ: 50% Muffin kiếm được tự trả nợ, giới hạn đổi phút giải trí còn ' + HALF_TXT + '. Quá hạn: cộng 5% mỗi tuần và khoá đổi phút tới khi trả xong.</p>' +
         (state.heo ? '<p class="muted small">Heo Đất đang nuôi sẽ kết thúc. Muffin thưởng ' + R.HEO.BONUS_PCT + '% đã nhận nằm sẵn trong Kho nên được tính vào tiền trả món này, không bị trừ lại như khi huỷ.</p>' : ''),
       okLabel: 'Nhận thẻ ngay',
       onMount: (wrap) => wrap.querySelectorAll('[data-t]').forEach((b) => b.addEventListener('click', () => {
@@ -762,7 +763,7 @@
     if (!items.length) return toast('Kho đã đủ mua mọi món.', 'info');
     const id = await confirmBox({
       title: 'Nuôi Heo Đất cho món nào?',
-      html: '<p class="muted small">Gửi Kho được thêm ' + R.HEO.BONUS_PCT + '%. Đổi lại giới hạn đổi phút giải trí còn một nửa tới khi Kho đủ giá.</p><div class="bo-pick">' + items.map((it) => {
+      html: '<p class="muted small">Gửi Kho được thêm ' + R.HEO.BONUS_PCT + '%. Đổi lại giới hạn đổi phút giải trí còn ' + HALF_TXT + ' tới khi Kho đủ giá.</p><div class="bo-pick">' + items.map((it) => {
         const look = itemLook(it.id);
         return '<button type="button" class="bo-pi" data-x="' + it.id + '" style="' + tone(look[1]) + '"><span class="bo-ic">' + ic(look[0]) + '</span><span class="nm">' + esc(it.name) + '</span><b>' + fmt(it.price) + '</b></button>';
       }).join('') + '</div>',
@@ -1211,7 +1212,7 @@
       '<li><b>Mua đồ</b>: trừ Kho trước, thiếu thì trừ thêm Muffin thường. App hiện trước số bị trừ.</li>' +
       '<li>Phút giải trí vào <b>Quỹ giải trí</b>; tiêu bằng nút “Tiêu phút” ở Túi đồ.</li>' +
       '<li><b>Mỗi ngày phải gửi ít nhất ' + R.DAILY_KHO_MIN + ' Muffin vào Kho</b>. Chưa gửi đủ thì chưa đổi được phút giải trí (vẫn mua đồ bình thường).</li>' +
-      '<li><b>Mốc Gửi Kho trong ngày</b>: ' + R.KHO_TIERS.map((x) => 'gửi ' + x.kho + ' → đổi tối đa <b>' + x.maxMin + ' phút</b>').join('; ') + '. Đang nuôi Heo Đất hoặc đang nợ thì giới hạn còn một nửa.</li>' +
+      '<li><b>Mốc Gửi Kho trong ngày</b>: ' + R.KHO_TIERS.map((x) => 'gửi ' + x.kho + ' → đổi tối đa <b>' + x.maxMin + ' phút</b>').join('; ') + '. Đang nuôi Heo Đất hoặc đang nợ thì giới hạn còn ' + HALF_TXT + '.</li>' +
       '<li><b>Giới hạn mỗi mục mỗi ngày</b>: ' + R.FUN_APPS.map((a) => a.name + ' ' + a.limit + '\'').join(', ') + '. Dùng hết thì mục đó bị khoá tới hết ngày, qua 0:00 mở lại.</li></ul></section>' +
       '<section class="card"><h3>3. Hộp Huyền Thoại</h3><ul><li>Trong 1 ngày <b>học ở nhà đủ ' + R.BOX.HOME_MINUTES_PER_DAY + ' phút</b> thì được mở hộp 1 lần (ở tab Túi đồ).</li>' +
       '<li><b>Mỗi ngày chỉ mở 1 lần</b>, học nhiều hơn cũng không thêm lượt. Qua 0:00 đếm lại từ 0; không mở trong ngày thì mất lượt hôm đó.</li>' +
@@ -1241,9 +1242,9 @@
       '<li>Mọi hành động đều vào Nhật ký; có Hoàn tác và xóa từng bản ghi (tự cộng/trừ lại điểm).</li>' +
       '<li>Dữ liệu chỉ nằm trên máy này. Nên Xuất JSON ít nhất mỗi tuần (ở Cài đặt).</li></ul></section>' +
       '<section class="card"><h3>9. Tăng tốc mua đồ</h3><ul>' +
-      '<li><b>Heo Đất</b> (Cửa hàng → Tăng tốc, hoặc bấm món chưa đủ Muffin): ghim 1 món. Mỗi lần gửi Kho được thêm <b>' + R.HEO.BONUS_PCT + '%</b> (làm tròn xuống). Đổi lại giới hạn đổi phút giải trí còn một nửa. Kho đủ giá, mua món đó hoặc ứng trước thì Heo Đất xong, giữ thưởng. Huỷ giữa chừng thì Kho bị trừ lại phần thưởng đã nhận.</li>' +
+      '<li><b>Heo Đất</b> (Cửa hàng → Tăng tốc, hoặc bấm món chưa đủ Muffin): ghim 1 món. Mỗi lần gửi Kho được thêm <b>' + R.HEO.BONUS_PCT + '%</b> (làm tròn xuống). Đổi lại giới hạn đổi phút giải trí còn ' + HALF_TXT + '. Kho đủ giá, mua món đó hoặc ứng trước thì Heo Đất xong, giữ thưởng. Huỷ giữa chừng thì Kho bị trừ lại phần thưởng đã nhận.</li>' +
       '<li><b>Ứng trước</b> (bấm món chưa đủ Muffin): Kho có từ nửa giá món thì nhận món ngay, Kho dùng hết, phần thiếu thành nợ. Tự chọn kỳ hạn: ' + R.LOAN.TERMS.map((x) => x.days + ' ngày lãi ' + pctTxt(x.pct)).join(', ') + ' (lãi tính 1 lần lúc ứng).</li>' +
-      '<li>Trong lúc nợ: <b>50% Muffin kiếm được</b> (ghi phút, hộp, thưởng) tự trả nợ; muốn trả thêm thì bấm Trả. Muffin trả nợ trong ngày tính vào ' + R.DAILY_KHO_MIN + ' Muffin gửi Kho. Giới hạn đổi phút giải trí còn một nửa. Mỗi lúc chỉ 1 khoản nợ, đang nợ không nuôi Heo Đất.</li>' +
+      '<li>Trong lúc nợ: <b>50% Muffin kiếm được</b> (ghi phút, hộp, thưởng) tự trả nợ; muốn trả thêm thì bấm Trả. Muffin trả nợ trong ngày tính vào ' + R.DAILY_KHO_MIN + ' Muffin gửi Kho. Giới hạn đổi phút giải trí còn ' + HALF_TXT + '. Mỗi lúc chỉ 1 khoản nợ, đang nợ không nuôi Heo Đất.</li>' +
       '<li>Trả xong đúng hạn: lần ứng sau lãi giảm 1 bậc. Quá hạn: mỗi tuần cộng thêm <b>' + R.LOAN.LATE_PCT_PER_WEEK + '%</b> khoản nợ, khoá đổi phút giải trí tới khi trả xong, và ' + R.LOAN.BAN_DAYS + ' ngày sau khi trả xong mới được ứng lại.</li>' +
       '<li><b>Tuần Cày</b>: đặt cọc ' + R.SPRINT.DEPOSIT + ' Muffin, 7 ngày từ hôm bắt đầu học ở nhà <b>' + R.SPRINT.HOME_RATE + ' phút = 1 Muffin</b>. Ngày nào cũng học ở nhà đủ <b>' + R.SPRINT.MIN_HOME + ' phút</b> thì hết tuần nhận lại cọc + thưởng ' + R.SPRINT.BONUS + '; hụt 1 ngày thì mất cọc. Không huỷ được giữa chừng. Phút lẻ dưới ' + R.SPRINT.HOME_RATE + ' lúc hết tuần không giữ lại.</li></ul></section>' +
       '</div>';

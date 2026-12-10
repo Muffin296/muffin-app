@@ -171,10 +171,11 @@
     DAILY_KHO_MIN: 5,
     // Mốc Gửi Kho trong ngày: gửi càng nhiều thì giới hạn đổi phút hôm đó càng cao.
     // Gửi 5 → đổi tối đa 120 phút; gửi 10 → 135 phút; gửi 15 → 150 phút.
+    // halfMin: giới hạn khi đang nuôi Heo Đất hoặc đang nợ (60/75/90).
     KHO_TIERS: [
-      { kho: 5, maxMin: 120 },
-      { kho: 10, maxMin: 135 },
-      { kho: 15, maxMin: 150 },
+      { kho: 5, maxMin: 120, halfMin: 60 },
+      { kho: 10, maxMin: 135, halfMin: 75 },
+      { kho: 15, maxMin: 150, halfMin: 90 },
     ],
     // Mục tiêu: thêm bao nhiêu mục mỗi ngày cũng được, lên kế hoạch được cho hôm nay và 6 ngày tới.
     GOAL_PLAN_DAYS: 7,
@@ -190,7 +191,7 @@
     // Heo Đất: ghim 1 món muốn mua. Trong lúc nuôi, mỗi lần gửi Kho được thêm 30% (làm tròn xuống).
     // Kho đủ giá món (hoặc mua món đó, hoặc ứng trước) thì Heo Đất xong, giữ thưởng. Huỷ thì Kho bị trừ lại phần thưởng.
     HEO: { BONUS_PCT: 30 },
-    // Đang nuôi Heo Đất hoặc đang nợ: giới hạn đổi phút giải trí còn một nửa (làm tròn xuống bội số 5): 60/65/75.
+    // Đang nuôi Heo Đất hoặc đang nợ: giới hạn đổi phút giải trí theo KHO_TIERS[].halfMin: 60/75/90.
     // Ứng Trước: Kho từ nửa giá món trở lên thì nhận món ngay, phần thiếu thành nợ (lãi tính 1 lần lúc ứng).
     LOAN: {
       MIN_KHO_RATIO: 0.5,
@@ -458,9 +459,8 @@
     // Muffin trả nợ trong ngày cũng tính là đã gửi Kho
     const deposited = (day.deposited || 0) + (day.loanPaid || 0);
     const converted = day.conv || 0;
-    const half = !!(state.heo || state.loan); // Heo Đất / đang nợ: giới hạn còn một nửa
-    const cap = (m) => half ? Math.floor(m / 10) * 5 : m;
-    const tiers = RULES.KHO_TIERS.map((x) => ({ kho: x.kho, maxMin: cap(x.maxMin) }));
+    const half = !!(state.heo || state.loan); // Heo Đất / đang nợ: dùng giới hạn thấp halfMin
+    const tiers = RULES.KHO_TIERS.map((x) => ({ kho: x.kho, maxMin: half ? x.halfMin : x.maxMin }));
     const reached = tiers.filter((x) => deposited >= x.kho);
     const tier = reached.length ? reached[reached.length - 1] : null; // mốc cao nhất đã đạt
     const next = tiers.find((x) => deposited < x.kho) || null;        // mốc kế tiếp chưa đạt
