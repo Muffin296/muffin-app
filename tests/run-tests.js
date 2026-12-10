@@ -957,11 +957,11 @@ test('Heo Đất: gửi Kho +30%, giới hạn giải trí còn nửa, huỷ th�
   const d = M.deposit(s, 10, ctx('2026-11-20 08:05'));
   assert.ok(d.ok); assert.strictEqual(d.state.kho, 13); assert.strictEqual(d.entry.bonus, 3);
   s = d.state;
-  // gửi 10: mốc 135 → còn 65
-  assert.strictEqual(M.funConvertInfo(s, '2026-11-20').maxMin, 65);
+  // gửi 10: mốc Heo Đất 75
+  assert.strictEqual(M.funConvertInfo(s, '2026-11-20').maxMin, 75);
   s = must(M.deposit(s, 5, ctx('2026-11-20 08:06'))); // +1 thưởng
   assert.strictEqual(s.kho, 19); assert.strictEqual(s.heo.bonus, 4);
-  assert.strictEqual(M.funConvertInfo(s, '2026-11-20').maxMin, 75);
+  assert.strictEqual(M.funConvertInfo(s, '2026-11-20').maxMin, 90);
   // không có Heo Đất: giới hạn đầy đủ
   const c = must(M.cancelHeo(s, ctx('2026-11-20 08:07')));
   assert.strictEqual(c.kho, 15); assert.strictEqual(c.heo, null);
