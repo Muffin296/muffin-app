@@ -29,7 +29,7 @@ const SPEC = {
     ['Đi cafe học', 55], ['Net 2 tiếng', 70], ['Đồ ăn/uống <60k', 70], ['1 vé xem phim', 90],
     ['Mua đồ <100k', 111], ['Mua đồ <150k', 150], ['Trượt băng', 175], ['Mua đồ <250k', 222],
     ['Mua đồ <350k', 333], ['Mua đồ <500k', 444], ['Mua đồ <700k', 555], ['Mua đồ <1tr', 777],
-    ['Mua đồ <1tr5', 888], ['Mua đồ <2tr5', 999], ['Du lịch', 1001], ['Điều ước', 2006],
+    ['Mua đồ <1tr5', 888], ['Mua đồ <2tr5', 999], ['Du lịch', 1001], ['Điều ước', 2006], ['Xoài cứu chuỗi', 35],
   ],
   day: [
     [3, '10 Muffin'], [5, '20 Muffin'], [10, '30 Muffin'], [15, '1 vé xem phim'], [20, '40 Muffin'], [25, '45 Muffin'],
@@ -45,7 +45,7 @@ const SPEC = {
   ],
   bag: ['Đi Cafe Học', 'Net 2 Tiếng', 'Đồ Ăn/Uống <60k', 'Vé Xem Phim', 'Thẻ Mua <100k', 'Thẻ Mua <150k',
     'Vé Trượt Băng', 'Thẻ Mua <250k', 'Thẻ Mua <350k', 'Thẻ Mua <500k', 'Thẻ Mua <700k', 'Thẻ Mua <1tr',
-    'Thẻ Mua <1tr5', 'Thẻ Mua <2tr5', 'Du Lịch', 'Điều Ước'],
+    'Thẻ Mua <1tr5', 'Thẻ Mua <2tr5', 'Du Lịch', 'Điều Ước', 'Xoài Cứu Chuỗi'],
 };
 function codeReward(r) { return r.fun ? r.fun + ' phút' : M.rewardText(r); }
 
@@ -810,11 +810,11 @@ test('Dọn mục tiêu cũ hơn 60 ngày', () => {
   const s2 = M.pruneGoalDays(s, D);
   assert.deepStrictEqual(Object.keys(s2.goalDays), ['2026-11-10']);
 });
-test('Ghi phút sau 0h: chọn tính cho hôm qua (tới trước 4h sáng)', () => {
+test('Ghi phút sau 0h: chọn tính cho hôm qua (tới trước 1:30 sáng)', () => {
   let s = fresh();
   assert.strictEqual(M.lateYesterday(vn('2026-11-18 01:00')), '2026-11-17');
-  assert.strictEqual(M.lateYesterday(vn('2026-11-18 03:59')), '2026-11-17');
-  assert.strictEqual(M.lateYesterday(vn('2026-11-18 04:00')), null);
+  assert.strictEqual(M.lateYesterday(vn('2026-11-18 01:29')), '2026-11-17');
+  assert.strictEqual(M.lateYesterday(vn('2026-11-18 01:30')), null);
   assert.strictEqual(M.lateYesterday(vn('2026-11-17 21:00')), null);
   const r = M.logMinutes(s, 'class', 240, ctx('2026-11-18 01:00', { date: '2026-11-17' }));
   assert.ok(r.ok);
@@ -825,21 +825,21 @@ test('Ghi phút sau 0h: chọn tính cho hôm qua (tới trước 4h sáng)', ()
   // Chọn hôm nay vẫn như cũ
   const r2 = M.logMinutes(s, 'class', 30, ctx('2026-11-18 01:00', { date: '2026-11-18' }));
   assert.strictEqual(r2.entry.date, '2026-11-18'); assert.ok(!r2.entry.late);
-  // Sau 4h hoặc lùi quá 1 ngày thì không được
-  assert.ok(!M.logMinutes(s, 'class', 30, ctx('2026-11-18 04:00', { date: '2026-11-17' })).ok);
+  // Từ 1:30 hoặc lùi quá 1 ngày thì không được
+  assert.ok(!M.logMinutes(s, 'class', 30, ctx('2026-11-18 01:30', { date: '2026-11-17' })).ok);
   assert.ok(!M.logMinutes(s, 'class', 30, ctx('2026-11-18 01:00', { date: '2026-11-16' })).ok);
   // Hoàn tác trả lại đúng ngày hôm qua
   s = M.undoLast(r.state).state;
   assert.strictEqual(s.days['2026-11-17'].class || 0, 0);
 });
-test('Ghi bù hôm qua đủ phút ở nhà thì mở được hộp của hôm qua trước 4h sáng', () => {
+test('Ghi bù hôm qua đủ phút ở nhà thì mở được hộp của hôm qua trước 1:30 sáng', () => {
   let s = fresh();
   const r = M.logMinutes(s, 'home', R.BOX.HOME_MINUTES_PER_DAY, ctx('2026-11-18 01:00', { date: '2026-11-17' }));
   assert.strictEqual(r.entry.boxGained, 1);
   s = r.state;
-  assert.strictEqual(M.boxDay(s, vn('2026-11-18 01:30')), '2026-11-17');
+  assert.strictEqual(M.boxDay(s, vn('2026-11-18 01:20')), '2026-11-17');
   assert.strictEqual(M.boxDay(s, vn('2026-11-18 05:00')), '2026-11-18');
-  const o = M.openBox(s, ctx('2026-11-18 01:30', { rand: 0 }));
+  const o = M.openBox(s, ctx('2026-11-18 01:20', { rand: 0 }));
   assert.ok(o.ok);
   assert.strictEqual(o.entry.date, '2026-11-17');
   assert.strictEqual(o.state.days['2026-11-17'].box, 1);
@@ -1170,6 +1170,85 @@ test('Kéo thói quen tới vị trí mới; Tuần Cày cũ (không lưu bonus)
   assert.ok(!M.moveHabit(s, 'a', 3).ok); assert.ok(!M.moveHabit(s, 'a', -1).ok); assert.ok(!M.moveHabit(s, 'x', 0).ok);
   assert.ok(M.describeEntry({ type: 'sprintEnd', win: 1 }).indexOf('thưởng 30') > 0);
   assert.ok(M.describeEntry({ type: 'sprintEnd', win: 1, bonus: 20 }).indexOf('thưởng 20') > 0);
+});
+
+console.log('\n[v1.22] Xoài cứu chuỗi');
+// 16/11/2026 là thứ Hai. Chuỗi 16, 17, 18 (3 ngày), có sẵn Kho để mua xoài.
+function mangoBase() {
+  let s = fresh();
+  ['2026-11-16', '2026-11-17', '2026-11-18'].forEach((d) => { s = logDay(s, d, 60); });
+  s.kho = 100;
+  return s;
+}
+test('Xoài: giá 35, trừ Kho trước, giữ tối đa 1 quả', () => {
+  let s = mangoBase();
+  s = must(M.buyItem(s, 'mango', ctx('2026-11-18 20:00')));
+  assert.strictEqual(s.inventory.mango, 1); assert.strictEqual(s.kho, 65);
+  assert.ok(!M.purchasePreview(s, 'mango').can); assert.ok(M.purchasePreview(s, 'mango').held);
+  assert.ok(!M.buyItem(s, 'mango', ctx('2026-11-18 20:01')).ok);
+  assert.ok(!M.startHeo(s, 'mango', ctx('2026-11-18 20:02')).ok);
+  assert.ok(!M.loanQuote(s, 'mango', '2026-11-18').can);
+});
+test('Xoài: bấm Dùng giữ chuỗi hôm nay, ngày xoài không cộng; tuần đó không dùng thêm', () => {
+  let s = must(M.buyItem(mangoBase(), 'mango', ctx('2026-11-18 20:00')));
+  s = must(M.useItem(s, 'mango', ctx('2026-11-19 08:00')));
+  let st = M.computeDayStreak(s, '2026-11-19');
+  assert.strictEqual(st.count, 3); assert.ok(st.todayMango); assert.ok(!st.todayDone);
+  s = logDay(s, '2026-11-20', 60);
+  st = M.computeDayStreak(s, '2026-11-20');
+  assert.strictEqual(st.count, 4); assert.strictEqual(st.runStart, '2026-11-16');
+  // Mua quả mới, thứ Bảy cùng tuần không dùng được, thứ Hai tuần sau thì được
+  s.kho = 100;
+  s = must(M.buyItem(s, 'mango', ctx('2026-11-20 21:00')));
+  assert.ok(/Tuần này/.test(M.useItem(s, 'mango', ctx('2026-11-21 08:00')).error));
+  s = logDay(s, '2026-11-21', 60); s = logDay(s, '2026-11-22', 60);
+  s = must(M.useItem(s, 'mango', ctx('2026-11-23 08:00')));
+  assert.strictEqual(M.computeDayStreak(s, '2026-11-24').count, 6);
+  // Hoàn tác lần dùng: trả quả, bỏ ngày xoài
+  const u = must(M.undoLast(s));
+  assert.strictEqual(u.inventory.mango, 1); assert.ok(!M.isMangoDay(u, '2026-11-23'));
+});
+test('Xoài: không dùng khi hôm nay đã đủ phút hoặc chưa có chuỗi', () => {
+  let s = must(M.buyItem(mangoBase(), 'mango', ctx('2026-11-18 20:00')));
+  assert.ok(!M.useItem(s, 'mango', ctx('2026-11-18 21:00')).ok); // 18 đã đủ phút
+  assert.ok(!M.useItem(s, 'mango', ctx('2026-11-20 08:00')).ok); // 19 hụt, chuỗi đã đứt
+});
+test('Xoài: tự ăn lúc 1:30 sáng hôm sau, trước 1:30 thì chưa', () => {
+  let s = must(M.buyItem(mangoBase(), 'mango', ctx('2026-11-18 20:00')));
+  // 19/11 không học. 20/11 lúc 1:00 vẫn còn ghi bù được nên chưa ăn
+  let r = M.autoMango(s, ctx('2026-11-20 01:00'));
+  s = r.state;
+  assert.deepStrictEqual(r.eaten, []); assert.strictEqual(s.inventory.mango, 1);
+  r = M.autoMango(s, ctx('2026-11-20 01:30'));
+  s = r.state;
+  assert.deepStrictEqual(r.eaten, ['2026-11-19']); assert.strictEqual(s.inventory.mango, 0);
+  assert.strictEqual(M.computeDayStreak(s, '2026-11-20').count, 3);
+  assert.strictEqual(M.autoMango(s, ctx('2026-11-20 09:00')), null); // đã xét rồi
+  assert.ok(/Tự ăn Xoài/.test(M.describeEntry(s.log[s.log.length - 1])));
+  // Hoàn tác tự ăn: trả quả, chuỗi đứt
+  const u = must(M.undoLast(s));
+  assert.strictEqual(u.inventory.mango, 1); assert.strictEqual(M.computeDayStreak(u, '2026-11-20').count, 0);
+});
+test('Xoài: lỡ 2 ngày liền chỉ cứu được 1 (giữ tối đa 1 quả), chuỗi vẫn đứt', () => {
+  let s = must(M.buyItem(mangoBase(), 'mango', ctx('2026-11-18 20:00')));
+  s.dayStreak.mangoChecked = '2026-11-18';
+  const r = M.autoMango(s, ctx('2026-11-21 09:00'));
+  assert.deepStrictEqual(r.eaten, ['2026-11-19']);
+  assert.strictEqual(M.computeDayStreak(r.state, '2026-11-21').count, 0);
+});
+test('Xoài: dữ liệu cũ chưa có xoài vẫn mở được, Chu Kì đi qua ngày xoài không cộng', () => {
+  const old = fresh(); delete old.dayStreak.mango; delete old.dayStreak.mangoChecked; delete old.inventory.mango;
+  const m = M.migrate(old, vn('2026-11-20 08:00'));
+  assert.deepStrictEqual(m.dayStreak.mango, []); assert.strictEqual(m.inventory.mango, 0);
+  // 75 ngày đủ phút, có 1 ngày xoài chen giữa: vẫn đúng 1 Chu Kì, ngày 76 về 1
+  let s = fresh();
+  const start = '2026-11-02';
+  for (let i = 0; i < 76; i++) { const d = M.addDays(start, i); if (i !== 30) s = logDay(s, d, 60); }
+  s.dayStreak.mango = [M.addDays(start, 30)];
+  const st = M.computeDayStreak(s, M.addDays(start, 75));
+  assert.strictEqual(st.cycles, 1); assert.strictEqual(st.count, 75); assert.strictEqual(st.total, 75);
+  const st2 = M.computeDayStreak(logDay(s, M.addDays(start, 76), 60), M.addDays(start, 76));
+  assert.strictEqual(st2.count, 1); assert.strictEqual(st2.runStart, M.addDays(start, 76));
 });
 
 /* ================================================================ */
