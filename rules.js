@@ -75,7 +75,11 @@
       { id: 'buy2m5', name: 'Mua đồ <2tr5',    bagName: 'Thẻ Mua <2tr5',   price: 999,  group: 'shopping', icon: '💎' },
       { id: 'travel', name: 'Du lịch',         bagName: 'Du Lịch',         price: 1001, group: 'big',      icon: '✈️' },
       { id: 'wish',   name: 'Điều ước',        bagName: 'Điều Ước',        price: 2006, group: 'big',      icon: '🌟' },
+      { id: 'mango',  name: 'Xoài cứu chuỗi',  bagName: 'Xoài Cứu Chuỗi',  price: 35,   group: 'special',  icon: '🥭' },
     ],
+    // Xoài cứu chuỗi (v1.22): giữ tối đa 1 quả. Bấm Dùng = hôm nay là ngày xoài (chuỗi ngày giữ nguyên, không cộng ngày).
+    // Quên dùng mà hụt ngưỡng thì qua 1:30 sáng hôm sau app tự ăn. Mỗi tuần (thứ Hai tới Chủ nhật) ăn tối đa 1 quả.
+    MANGO: { ITEM: 'mango', MAX_HOLD: 1 },
 
     // Thưởng Chuỗi Ngày. Phần thưởng: { muffin: số Muffin thường } hoặc { item: id món trong SHOP }
     // (Thưởng phút giải trí cũ đã quy ra Muffin: 5 phút = 1 Muffin.)
@@ -157,7 +161,7 @@
     // Ngày tính theo giờ Asia/Ho_Chi_Minh (UTC+7, không có giờ mùa hè).
     TZ_OFFSET_HOURS: 7,
     GOAL_DAY_START_HOURS: 4, // Mục tiêu: ngày mới bắt đầu lúc 4h sáng (trước 4h vẫn là mục tiêu của hôm trước)
-    LATE_LOG_HOURS: 4, // 0h tới trước 4h sáng được chọn ghi phút (và mở hộp) cho hôm qua
+    LATE_LOG_MINUTES: 90, // 0h tới trước 1:30 sáng được chọn ghi phút (và mở hộp) cho hôm qua; cũng là giờ tự ăn Xoài
     // Mỗi lần ghi tối đa 600 phút.
     MAX_MINUTES_PER_ENTRY: 600,
     // Nhắc sao lưu nếu quá 7 ngày chưa xuất JSON.
@@ -225,6 +229,7 @@
     { id: 'small', name: 'Giải trí nhỏ' },
     { id: 'shopping', name: 'Mua sắm' },
     { id: 'big', name: 'Trải nghiệm lớn' },
+    { id: 'special', name: 'Đặc biệt' },
   ];
   const ITEM = {};
   RULES.SHOP.forEach((it) => { ITEM[it.id] = it; });
@@ -250,11 +255,13 @@
   function goalDayKey(ms) {
     return dateKey(ms - RULES.GOAL_DAY_START_HOURS * 3600000);
   }
-  // Trong khung 0h tới trước LATE_LOG_HOURS sáng: trả về ngày hôm qua (được ghi bù), ngoài khung: null
+  // Trong khung 0h tới trước LATE_LOG_MINUTES (1:30) sáng: trả về ngày hôm qua (được ghi bù), ngoài khung: null
   function lateYesterday(ms) {
-    const h = new Date(ms + RULES.TZ_OFFSET_HOURS * 3600000).getUTCHours();
-    return h < RULES.LATE_LOG_HOURS ? addDays(dateKey(ms), -1) : null;
+    const t = new Date(ms + RULES.TZ_OFFSET_HOURS * 3600000);
+    return t.getUTCHours() * 60 + t.getUTCMinutes() < RULES.LATE_LOG_MINUTES ? addDays(dateKey(ms), -1) : null;
   }
+  // Giờ hết ghi bù dạng chữ: 90 → "1:30"
+  const LATE_TXT = Math.floor(RULES.LATE_LOG_MINUTES / 60) + ':' + String(RULES.LATE_LOG_MINUTES % 60).padStart(2, '0');
   // Cộng/trừ ngày trên chuỗi YYYY-MM-DD
   function addDays(key, n) {
     return new Date(Date.parse(key + 'T00:00:00Z') + n * DAY_MS).toISOString().slice(0, 10);
@@ -312,7 +319,7 @@
       inventory: emptyInventory(),
       days: {},        // { 'YYYY-MM-DD': { home, class, work, gym, earned, spent, deposited, conv } }
       // anchor: { count, endDate } từ số dư ban đầu; cycleBase: số Chu Kì khai từ bản cũ
-      dayStreak: { anchor: null, claims: [], cycleBase: 0 },
+      dayStreak: { anchor: null, claims: [], cycleBase: 0, mango: [], mangoChecked: null }, // mango: ngày được Xoài cứu; mangoChecked: ngày cuối đã xét tự ăn
       habits: [],      // [{ id, name, createdAt, done: ['YYYY-MM-DD'], anchor, claims: [] }]
       goalDays: {},    // Mục tiêu theo ngày: { 'YYYY-MM-DD': [{ id, text, done }] }
       tasks: [],       // Kho nhiệm vụ: [{ id, text }]
@@ -383,6 +390,7 @@
     Object.keys(s.goalDays).forEach((d) => { if (!Array.isArray(s.goalDays[d])) throw new Error('Mục tiêu ngày ' + d + ' không hợp lệ.'); });
     if (!Array.isArray(s.tasks)) throw new Error('Kho nhiệm vụ không hợp lệ.');
     if (!isNonNegInt(s.dayStreak.cycleBase)) throw new Error('Chu Kì không hợp lệ.');
+    if (!Array.isArray(s.dayStreak.mango)) s.dayStreak.mango = [];
     return s;
   }
 
@@ -408,7 +416,7 @@
     if (minutes > RULES.MAX_MINUTES_PER_ENTRY) return fail('Mỗi lần ghi tối đa ' + RULES.MAX_MINUTES_PER_ENTRY + ' phút.');
     const today = dateKey(ctx.now);
     const forDate = ctx.date || today;
-    if (forDate !== today && forDate !== lateYesterday(ctx.now)) return fail('Chỉ ghi cho hôm qua được từ 0h tới trước ' + RULES.LATE_LOG_HOURS + 'h sáng.');
+    if (forDate !== today && forDate !== lateYesterday(ctx.now)) return fail('Chỉ ghi cho hôm qua được từ 0h tới trước ' + LATE_TXT + ' sáng.');
     const s = clone(state);
     const entry = baseEntry('log', ctx);
     if (forDate !== today) { entry.date = forDate; entry.late = 1; }
@@ -507,13 +515,15 @@
     const fromKho = Math.min(state.kho, it.price);
     const fromMuffin = it.price - fromKho;
     const short = Math.max(0, fromMuffin - state.muffin);
-    return { can: short === 0, fromKho: fromKho, fromMuffin: fromMuffin, short: short, price: it.price };
+    const held = itemId === RULES.MANGO.ITEM && (state.inventory[itemId] || 0) >= RULES.MANGO.MAX_HOLD; // Xoài: dùng xong mới mua tiếp
+    return { can: short === 0 && !held, held: held, fromKho: fromKho, fromMuffin: fromMuffin, short: short, price: it.price };
   }
 
   function buyItem(state, itemId, ctx) {
     const it = ITEM[itemId];
     if (!it) return fail('Không có món này.');
     const p = purchasePreview(state, itemId);
+    if (p.held) return fail('Đang có 1 quả xoài, dùng xong mới mua tiếp.');
     if (!p.can) return fail('Thiếu ' + p.short + ' Muffin để đổi "' + it.name + '".');
     const s = clone(state);
     s.kho -= p.fromKho; s.muffin -= p.fromMuffin;
@@ -529,9 +539,13 @@
   function useItem(state, itemId, ctx) {
     if (!ITEM[itemId]) return fail('Không có món này.');
     if (!(state.inventory[itemId] > 0)) return fail('Bạn không còn "' + ITEM[itemId].bagName + '".');
+    const mango = itemId === RULES.MANGO.ITEM;
+    const today = dateKey(ctx.now);
+    if (mango) { const why = mangoBlock(state, today); if (why) return fail(why); }
     const s = clone(state);
     s.inventory[itemId] -= 1;
     const entry = baseEntry('use', ctx); entry.item = itemId;
+    if (mango) { s.dayStreak.mango.push(today); entry.mangoDay = today; }
     pushLog(s, entry);
     return ok(s, entry);
   }
@@ -645,6 +659,7 @@
   function startHeo(state, itemId, ctx) {
     const it = ITEM[itemId];
     if (!it) return fail('Không có món này.');
+    if (it.group === 'special') return fail('Món Đặc biệt không nuôi Heo Đất được.');
     if (state.heo) return fail('Đang nuôi Heo Đất cho "' + ITEM[state.heo.item].name + '".');
     if (state.loan) return fail('Đang nợ: trả xong nợ mới nuôi Heo Đất được.');
     if (state.kho >= it.price) return fail('Kho đã đủ mua "' + it.name + '" rồi.');
@@ -692,7 +707,8 @@
     const short = Math.max(0, it.price - state.kho);
     const ban = state.credit && state.credit.banUntil && today < state.credit.banUntil ? state.credit.banUntil : null;
     let reason = null;
-    if (state.loan) reason = 'Đang có một khoản nợ, trả xong mới ứng tiếp được.';
+    if (it.group === 'special') reason = 'Món Đặc biệt không ứng trước được.';
+    else if (state.loan) reason = 'Đang có một khoản nợ, trả xong mới ứng tiếp được.';
     else if (ban) reason = 'Lần trước trả trễ hạn: tới ' + ban.slice(8, 10) + '/' + ban.slice(5, 7) + ' mới được ứng lại.';
     else if (state.kho >= it.price) reason = 'Kho đã đủ mua món này rồi.';
     else if (state.kho < minKho) reason = 'Kho cần từ ' + minKho + ' (nửa giá) mới ứng trước được, còn thiếu ' + (minKho - state.kho) + '.';
@@ -831,7 +847,7 @@
     return list[list.length - 1].muffin;
   }
 
-  // Ngày của hộp đang xét: hôm nay, trừ khi trong khung 0h-4h hộp hôm qua đủ phút mà chưa mở (và hộp hôm nay chưa sẵn)
+  // Ngày của hộp đang xét: hôm nay, trừ khi trong khung 0h-1:30 hộp hôm qua đủ phút mà chưa mở (và hộp hôm nay chưa sẵn)
   function boxDay(state, now) {
     const t = dateKey(now), y = lateYesterday(now);
     if (y && boxInfo(state, y).ready && !boxInfo(state, t).ready) return y;
@@ -858,12 +874,14 @@
   /* ---------- Chuỗi ---------- */
   // Đếm chuỗi liên tiếp kết thúc ở hôm nay (nếu hôm nay đã đạt) hoặc hôm qua.
   // Hôm nay chưa đạt thì chuỗi vẫn còn (chưa đứt) cho tới hết ngày.
-  function countRun(qualified, today) {
+  // skip(d): ngày nối chuỗi nhưng không cộng (ngày Xoài). days: các ngày được đếm, mới nhất trước.
+  function countRun(qualified, today, skip) {
+    const pass = (d) => qualified(d) || (!!skip && skip(d));
     const todayDone = qualified(today);
-    let d = todayDone ? today : addDays(today, -1);
-    let count = 0;
-    while (count < 100000 && qualified(d)) { count++; d = addDays(d, -1); }
-    return { count: count, todayDone: todayDone, runStart: count > 0 ? addDays(d, 1) : null };
+    let d = pass(today) ? today : addDays(today, -1);
+    const days = [];
+    for (let i = 0; i < 100000 && pass(d); i++) { if (qualified(d)) days.push(d); d = addDays(d, -1); }
+    return { count: days.length, todayDone: todayDone, runStart: days.length ? days[days.length - 1] : null, days: days };
   }
   function anchorCovers(anchor, d) {
     if (!anchor || !(anchor.count > 0)) return false;
@@ -909,6 +927,49 @@
     return ok(s);
   }
 
+  // Ngày d đủ điều kiện Chuỗi ngày (đủ phút hoặc nằm trong chuỗi khai ban đầu)
+  function dayQualified(state, d) {
+    return streakMinutes(state, d) >= streakMinFor(state, d) || anchorCovers(state.dayStreak && state.dayStreak.anchor, d);
+  }
+
+  /* ---------- Xoài cứu chuỗi ---------- */
+  function mangoDays(state) { const m = state.dayStreak && state.dayStreak.mango; return Array.isArray(m) ? m : []; }
+  function isMangoDay(state, d) { return mangoDays(state).indexOf(d) >= 0; }
+  // Thứ Hai của tuần chứa ngày d
+  function weekStart(d) { return addDays(d, -((new Date(Date.parse(d + 'T00:00:00Z')).getUTCDay() + 6) % 7)); }
+  // Lý do không cứu được ngày d bằng Xoài (null = cứu được)
+  function mangoBlock(state, d) {
+    if (dayQualified(state, d)) return 'Hôm nay đã đủ phút, không cần xoài.';
+    if (isMangoDay(state, d)) return 'Hôm nay đã dùng xoài rồi.';
+    const prev = addDays(d, -1);
+    if (!dayQualified(state, prev) && !isMangoDay(state, prev)) return 'Chưa có chuỗi để cứu.';
+    const w = weekStart(d);
+    if (mangoDays(state).some((x) => weekStart(x) === w)) return 'Tuần này đã dùng xoài rồi, thứ Hai tuần sau mới dùng được.';
+    return null;
+  }
+  // Tự ăn Xoài cho các ngày đã khoá (qua 1:30 sáng hôm sau) mà hụt ngưỡng.
+  // Có ngày mới cần xét: trả state mới (cập nhật mangoChecked) kèm eaten = các ngày được cứu. Không có: null.
+  function autoMango(state, ctx) {
+    const c = addDays(dateKey(ctx.now), lateYesterday(ctx.now) ? -2 : -1); // ngày cuối không còn ghi bù được
+    const ds = state.dayStreak || {};
+    let from = ds.mangoChecked ? addDays(ds.mangoChecked, 1) : c; // lần đầu: chỉ xét ngày vừa khoá, không cứu ngược
+    if (from > c) return null;
+    if (daysBetween(from, c) > 60) from = addDays(c, -60); // lâu không mở app: chỉ xét 60 ngày gần nhất
+    const s = clone(state);
+    const id = RULES.MANGO.ITEM, eaten = [];
+    for (let d = from; d <= c && s.inventory[id] > 0; d = addDays(d, 1)) {
+      if (mangoBlock(s, d)) continue;
+      s.inventory[id] -= 1;
+      s.dayStreak.mango.push(d);
+      eaten.push(d);
+      const entry = baseEntry('mangoAuto', ctx); entry.id += '_' + d; entry.day = d;
+      pushLog(s, entry);
+    }
+    s.dayStreak.mangoChecked = c;
+    return { ok: true, state: s, eaten: eaten };
+  }
+  function dropMangoDay(s, d) { const m = mangoDays(s), i = m.indexOf(d); if (i >= 0) m.splice(i, 1); }
+
   // Số Chu Kì đã hoàn thành trong lịch sử: mỗi đoạn chuỗi liên tiếp dài L ngày cho floor(L / 75) Chu Kì
   function completedCycles(state) {
     const N = RULES.DAY_STREAK_CYCLE_DAYS;
@@ -916,11 +977,13 @@
     Object.keys(state.days).forEach((d) => { if (streakMinutes(state, d) >= streakMinFor(state, d)) set[d] = true; });
     const a = state.dayStreak && state.dayStreak.anchor;
     if (a && a.count > 0) for (let i = 0; i < a.count; i++) set[addDays(a.endDate, -i)] = true;
+    mangoDays(state).forEach((d) => { if (!set[d]) set[d] = 'x'; }); // ngày Xoài: nối chuỗi, không đếm
     const list = Object.keys(set).sort();
     let total = 0, len = 0, prev = null;
     list.forEach((d) => {
-      len = prev && addDays(prev, 1) === d ? len + 1 : 1;
-      if (len % N === 0) total++;
+      const next = prev && addDays(prev, 1) === d;
+      if (set[d] === 'x') len = next ? len : 0;
+      else { len = next ? len + 1 : 1; if (len % N === 0) total++; }
       prev = d;
     });
     return total;
@@ -938,11 +1001,12 @@
   function computeDayStreak(state, today) {
     const N = RULES.DAY_STREAK_CYCLE_DAYS;
     const anchor = state.dayStreak && state.dayStreak.anchor;
-    const r = countRun((d) => streakMinutes(state, d) >= streakMinFor(state, d) || anchorCovers(anchor, d), today);
+    const r = countRun((d) => dayQualified(state, d), today, (d) => isMangoDay(state, d));
     const idx = r.count > 0 ? Math.floor((r.count - 1) / N) : 0;
     return {
       count: r.count - idx * N,
-      runStart: r.runStart ? addDays(r.runStart, idx * N) : null,
+      runStart: r.count ? r.days[r.count - 1 - idx * N] : null,
+      todayMango: isMangoDay(state, today),
       total: r.count,
       fullRunStart: r.runStart,
       todayDone: r.todayDone,
@@ -1357,6 +1421,11 @@
         return null;
       case 'use':
         s.inventory[e.item] = (s.inventory[e.item] || 0) + 1;
+        if (e.mangoDay) dropMangoDay(s, e.mangoDay);
+        return null;
+      case 'mangoAuto':
+        s.inventory[RULES.MANGO.ITEM] = (s.inventory[RULES.MANGO.ITEM] || 0) + 1;
+        dropMangoDay(s, e.day);
         return null;
       case 'salvage':
         if (e.to === 'kho') {
@@ -1514,7 +1583,8 @@
       case 'sprintEnd': return e.win ? 'Xong Tuần Cày 7/7 → nhận lại cọc ' + RULES.SPRINT.DEPOSIT + ' + thưởng ' + sprintBonus(e) + ' 🧁' : 'Kết thúc Tuần Cày, mất cọc ' + RULES.SPRINT.DEPOSIT;
       case 'convert': return 'Đổi ' + e.amount + ' Muffin → ' + e.minutes + ' phút giải trí';
       case 'buy': return 'Đổi "' + ITEM[e.item].name + '" (Kho -' + e.fromKho + ', Thường -' + e.fromMuffin + ')';
-      case 'use': return 'Dùng "' + ITEM[e.item].bagName + '"';
+      case 'use': return 'Dùng "' + ITEM[e.item].bagName + '"' + (e.mangoDay ? ' (cứu chuỗi ' + shortDate(e.mangoDay) + ')' : '');
+      case 'mangoAuto': return 'Tự ăn Xoài cứu chuỗi ngày ' + shortDate(e.day);
       case 'salvage': return 'Phân rã "' + ITEM[e.item].bagName + '" → +' + e.amount + (e.to === 'kho' ? ' Kho' : ' 🧁') + (e.heoDone ? ' · Heo Đất đầy' : '');
       case 'spendFun': return 'Tiêu ' + e.minutes + ' phút giải trí' + (FUN_APP[e.app] ? ' · ' + FUN_APP[e.app].name : '');
       case 'box': return 'Mở Hộp Huyền Thoại → +' + e.reward + ' 🧁';
@@ -1653,7 +1723,7 @@
     createInitialState, migrate,
     logMinutes, deposit, convertFun, purchasePreview, buyItem, useItem, salvageQuote, salvageItem, spendFun, funUseInfo,
     boxInfo, pickBoxReward, openBox,
-    computeDayStreak, computeHabitStreak, milestoneStatus, claimDayMilestone, claimHabitMilestone, habitMilestones, habitCount, isCountHabit, choiceName,
+    computeDayStreak, computeHabitStreak, autoMango, isMangoDay, mangoBlock, weekStart, LATE_TXT, milestoneStatus, claimDayMilestone, claimHabitMilestone, habitMilestones, habitCount, isCountHabit, choiceName,
     addHabit, renameHabit, removeHabit, moveHabit, toggleHabitDay, funConvertInfo,
     goalsOf, planDates, addGoals, editGoal, removeGoal, toggleGoal, goalBonusInfo, copyGoals, pruneGoalDays,
     addTasks, editTask, removeTask, addTasksToDay,

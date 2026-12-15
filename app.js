@@ -4,7 +4,7 @@
   const M = window.MuffinRules;
   const R = M.RULES;
   const HALF_TXT = R.KHO_TIERS.map((x) => x.halfMin).join('/') + ' phút'; // giới hạn khi nuôi Heo Đất / đang nợ
-  const APP_VERSION = '1.21.2';
+  const APP_VERSION = '1.22.0';
   const KEY = 'muffin.state';
   const BK_KEY = 'muffin.backups';
   const THEME_KEY = 'muffin.theme';
@@ -54,6 +54,7 @@
     lock: I('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
     cal: I('<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
     hist: I('<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6L3.5 8.5"/><path d="M3.5 3.5v5h5M12 7.5V12l3 2"/>'),
+    mango: I('<path d="M5 15.5C5 10 9 6 14 6c3 0 5 2 5 5 0 5.5-4.5 9.5-9.5 9.5C7 20.5 5 18.5 5 15.5z"/><path d="M14 6c0-1.7.8-3 2.5-3.5M12.5 5.5C11 3.5 8.5 3.5 7.5 4c1 1.5 3 2 5 1.5z"/>'),
     pig: I('<path d="M4.5 12.5A6.5 5.5 0 0 1 16 8.2l2.5-1.7v3.2a5 5 0 0 1 1.3 2.3H21v3h-1.5a6 6 0 0 1-2 2.4V20h-3v-1.6h-4V20h-3v-2.6a5.4 5.4 0 0 1-3-4.9z"/><path d="M15.5 11.5h.01M9.5 7.3a3.5 3.5 0 0 1 3.5-.3"/>'),
     salvage: I('<path d="M4 12a8 8 0 0 1 14-5.3L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15"/><path d="M4 20v-5h5"/>'),
     receipt: I('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>'),
@@ -77,10 +78,10 @@
     buy100: ['tag', 'ok'], buy150: ['tag', 'ok'], buy250: ['tag', 'ok'],
     buy350: ['gift', 'class'], buy500: ['gift', 'class'], buy700: ['gift', 'class'],
     buy1m: ['gem', 'gym'], buy1m5: ['gem', 'gym'], buy2m5: ['gem', 'gym'],
-    skate: ['sparkle', 'home'], travel: ['plane', 'kho'], wish: ['star', 'fl'],
+    skate: ['sparkle', 'home'], travel: ['plane', 'kho'], wish: ['star', 'fl'], mango: ['mango', 'fl'],
   };
   const itemLook = (id) => ITEM_LOOK[id] || ['tag', 'kho'];
-  const GROUP_LABEL = { small: 'Giải trí', shopping: 'Mua sắm', big: 'Trải nghiệm' };
+  const GROUP_LABEL = { small: 'Giải trí', shopping: 'Mua sắm', big: 'Trải nghiệm', special: 'Đặc biệt' };
 
   /* ================= Lưu trữ (luôn bọc try/catch) ================= */
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -219,6 +220,7 @@
       b.addEventListener('click', () => { close(); action.fn(); });
       el.appendChild(b);
     }
+    el.firstChild.addEventListener('click', () => close()); // chạm chữ để tắt ngay
     box.appendChild(el);
     const timer = setTimeout(close, ms || (action ? 5000 : 3200));
     function close() {
@@ -394,8 +396,8 @@
     const need = Math.max(0, st.min - st.todayMinutes);
     h += '<section class="hero"><div class="hlb"><span>' + ICON.muffin + 'Muffin</span>' + (day.earned ? '<span class="earn">+' + fmt(day.earned) + ' hôm nay</span>' : '') + '</div>' +
       '<div class="hv num' + (ui.bump ? ' bump' : '') + '">' + fmt(state.muffin) + '</div><div class="chips">' +
-      '<button type="button" class="hchip" data-act="go" data-view="streak" aria-label="Chuỗi ngày ' + st.count + ' trên ' + R.DAY_STREAK_CYCLE_DAYS + (st.todayDone ? ', hôm nay đã tính' : ', còn ' + need + ' phút') + '">' +
-      ICON.streak + st.count + '/' + R.DAY_STREAK_CYCLE_DAYS + (st.todayDone ? ICON.check : ' · còn ' + need + '\'') + '</button>' +
+      '<button type="button" class="hchip" data-act="go" data-view="streak" aria-label="Chuỗi ngày ' + st.count + ' trên ' + R.DAY_STREAK_CYCLE_DAYS + (st.todayDone ? ', hôm nay đã tính' : st.todayMango ? ', hôm nay đã dùng xoài' : ', còn ' + need + ' phút') + '">' +
+      ICON.streak + st.count + '/' + R.DAY_STREAK_CYCLE_DAYS + (st.todayDone ? ICON.check : st.todayMango ? ' · 🥭' : ' · còn ' + need + '\'') + '</button>' +
       '<button type="button" class="hchip" data-act="go" data-view="shop" aria-label="Gửi Kho hôm nay ' + fi.deposited + ' trên ' + fi.goalKho + '">' +
       ICON.vault + 'Kho ' + fi.deposited + '/' + fi.goalKho + (fi.khoOk ? ICON.check : '') + '</button></div></section>';
     h += '<div class="sec"><h2>Ghi phút</h2><span>' + fmt(total) + '\' hôm nay</span></div><div class="lst">' + M.CATS.map((c) => {
@@ -413,7 +415,7 @@
     const rate = si && !si.finished ? R.SPRINT.HOME_RATE : R.MINUTES_PER_MUFFIN[cat];
     // Chạy thử luật (không lưu) để biết được bao nhiêu Muffin, bao nhiêu trả nợ
     const dry = (v, d) => { const c = ctx(); if (d) c.date = d; const r = M.logMinutes(state, cat, v, c); return r.ok ? r.entry : null; };
-    // Từ 0h tới trước 4h sáng: hỏi tính phút cho hôm qua hay hôm nay
+    // Từ 0h tới trước 1:30 sáng: hỏi tính phút cho hôm qua hay hôm nay
     const y = M.lateYesterday(Date.now());
     const mins = (d) => fmt((state.days[d] || {})[cat] || 0) + '\'';
     const pick = y ? { label: 'Tính cho ngày nào?', cols: 2, value: null, items: [
@@ -568,7 +570,7 @@
       const p = M.purchasePreview(state, it.id);
       const look = itemLook(it.id);
       return '<div class="it' + (p.can ? '' : ' cant') + '" style="' + tone(look[1]) + '"><span class="iic">' + ic(look[0]) + '</span><span class="inm">' + esc(it.name) + '</span>' +
-        '<button type="button" class="pbtn" data-act="buy" data-item="' + it.id + '" aria-label="Mua ' + esc(it.name) + ', giá ' + it.price + ' Muffin' + (p.can ? '' : ', còn thiếu ' + p.short) + '">' + ICON.muffin + fmt(it.price) + '</button></div>';
+        '<button type="button" class="pbtn" data-act="buy" data-item="' + it.id + '" aria-label="Mua ' + esc(it.name) + ', giá ' + it.price + ' Muffin' + (p.held ? ', đang có 1 quả' : p.can ? '' : ', còn thiếu ' + p.short) + '">' + ICON.muffin + fmt(it.price) + '</button></div>';
     }).join('') + '</div>';
     return h;
   };
@@ -617,6 +619,7 @@
   async function doBuy(id) {
     const it = M.ITEM[id];
     const p = M.purchasePreview(state, id);
+    if (p.held) return toast('Đang có 1 quả xoài, dùng xong mới mua tiếp.', 'error');
     if (!p.can) return openShort(id);
     const parts = [];
     if (p.fromKho) parts.push('<b>' + p.fromKho + '</b> trong Kho');
@@ -759,7 +762,7 @@
   }
 
   async function openHeoPick() {
-    const items = R.SHOP.filter((it) => it.price > state.kho);
+    const items = R.SHOP.filter((it) => it.price > state.kho && it.group !== 'special');
     if (!items.length) return toast('Kho đã đủ mua mọi món.', 'info');
     const id = await confirmBox({
       title: 'Nuôi Heo Đất cho món nào?',
@@ -822,10 +825,11 @@
     for (let i = 0; i < 28; i++) {
       const d = M.addDays(start, i);
       const tot = M.streakMinutes(state, d);
-      heat += '<i class="' + (tot >= M.streakMinFor(state, d) ? 'b' : tot > 0 ? 'a' : '') + (d === t ? ' t' : '') + '" title="' + fmtShort(d) + ': ' + tot + ' phút"></i>';
+      const mg = tot < M.streakMinFor(state, d) && M.isMangoDay(state, d);
+      heat += '<i class="' + (tot >= M.streakMinFor(state, d) ? 'b' : mg ? 'x' : tot > 0 ? 'a' : '') + (d === t ? ' t' : '') + '" title="' + fmtShort(d) + ': ' + (mg ? 'xoài cứu' : tot + ' phút') + '">' + (mg ? '🥭' : '') + '</i>';
     }
     let h = '<section class="card"><div class="flame"><div class="fic">' + ICON.streak + '</div><div><div class="fnum num">' + st.count + '<small>/' + N + '</small></div>' +
-      (st.todayDone ? '<span class="pill ok">' + ICON.check + 'Hôm nay đã tính</span>' : '<span class="pill warn">Còn ' + Math.max(0, st.min - st.todayMinutes) + ' phút hôm nay</span>') + '</div></div>' +
+      (st.todayDone ? '<span class="pill ok">' + ICON.check + 'Hôm nay đã tính</span>' : st.todayMango ? '<span class="pill fl">🥭 Hôm nay ăn xoài</span>' : '<span class="pill warn">Còn ' + Math.max(0, st.min - st.todayMinutes) + ' phút hôm nay</span>') + '</div></div>' +
       '<div class="heat-h" aria-hidden="true">' + head + '</div><div class="heat" role="img" aria-label="Lịch 4 tuần gần nhất">' + heat + '</div></section>';
     h += '<div class="sec"><h2>Mốc thưởng</h2><span>' + (next ? 'Còn ' + (next.at - st.count) + ' ngày tới mốc ' + next.at : 'Đã qua mọi mốc') + '</span></div>' +
       '<div class="hs" id="msScroll">' + ms.map((m) =>
@@ -1220,8 +1224,9 @@
       '<section class="card"><h3>4. Cửa hàng</h3>' + tbl(R.SHOP.map((it) => [esc(it.name), fmt(it.price) + ' Muffin'])) + '</section>' +
       '<section class="card"><h3>5. Chuỗi ngày</h3><ul>' +
       '<li>Một ngày được tính khi phút <b>Học ở nhà</b> ≥ <b>' + min + ' phút</b> (đổi được trong Cài đặt). Học trên lớp, làm việc, thể thao không tính vào chuỗi.</li>' +
-      '<li>Ngày tính theo giờ Việt Nam (Asia/Ho_Chi_Minh), qua 0:00 là sang ngày mới.</li>' +
+      '<li>Ngày tính theo giờ Việt Nam (Asia/Ho_Chi_Minh), qua 0:00 là sang ngày mới. Từ 0:00 tới trước <b>' + M.LATE_TXT + ' sáng</b> vẫn ghi phút (và mở Hộp) cho hôm qua được.</li>' +
       '<li>Bỏ lỡ 1 ngày thì chuỗi về 0. Hôm nay chưa đủ thì chuỗi vẫn giữ tới hết ngày.</li>' +
+      '<li><b>Xoài cứu chuỗi</b> (Cửa hàng → Đặc biệt, ' + M.ITEM[R.MANGO.ITEM].price + ' Muffin): mỗi lúc giữ tối đa ' + R.MANGO.MAX_HOLD + ' quả, dùng xong mới mua tiếp. Bấm Dùng ở Túi đồ thì hôm nay là ngày xoài; quên dùng mà hụt thì ' + M.LATE_TXT + ' sáng hôm sau app tự ăn. Ngày xoài giữ chuỗi nhưng không cộng thêm ngày. Mỗi tuần (thứ Hai tới Chủ nhật) ăn tối đa 1 quả. Chuỗi đang 0 thì không ăn. Không nuôi Heo Đất hay ứng trước được.</li>' +
       '<li><b>Chu kì</b>: mỗi lần chuỗi đi hết ' + R.DAY_STREAK_CYCLE_DAYS + ' ngày thì Chu kì +1, ngày thứ ' + (R.DAY_STREAK_CYCLE_DAYS + 1) + ' quay về ngày 1 của chu kì mới và mọi mốc thưởng nhận lại được từ đầu. Chu kì là tổng số lần đã đi hết ' + R.DAY_STREAK_CYCLE_DAYS + ' ngày, đứt chuỗi cũng không mất.</li></ul>' +
       tbl(R.DAY_STREAK_REWARDS.map((m) => [m.at + ' ngày', esc(M.rewardText(m.reward))])) + '</section>' +
       '<section class="card"><h3>6. Chuỗi thói quen</h3><ul><li>Mỗi thói quen có chuỗi riêng: tick hoàn thành trong ngày thì +1, bỏ lỡ 1 ngày thì về 0.</li>' +
@@ -1444,7 +1449,7 @@
       case 'salvage': openSalvage(el.dataset.item); break;
       case 'use': {
         const it = M.ITEM[el.dataset.item];
-        commit(M.useItem(state, it.id, ctx()), 'Đã dùng "' + it.bagName + '". Chúc vui!');
+        commit(M.useItem(state, it.id, ctx()), it.id === R.MANGO.ITEM ? 'Đã ăn xoài, hôm nay chuỗi được giữ' : 'Đã dùng "' + it.bagName + '". Chúc vui!');
         break;
       }
       case 'claim-day': {
@@ -1696,12 +1701,20 @@
   }
 
   // Sang ngày mới khi app đang mở: vẽ lại (mục tiêu tự bỏ tick, chuỗi cập nhật)
+  function checkMango() {
+    const r = M.autoMango(state, ctx());
+    if (!r) return;
+    state = r.state; save();
+    if (r.eaten.length) { if (!modalOpen) render(); toast('🥭 Đã tự ăn xoài, chuỗi ngày ' + r.eaten.map(fmtShort).join(', ') + ' được giữ', 'info', null, 6000); }
+  }
   function checkDay() {
+    checkMango();
     const t = todayKey();
     const gt = goalToday();
     if (t !== lastToday || gt !== lastGoalDay) { lastToday = t; lastGoalDay = gt; state = M.pruneGoalDays(state, t); save(); if (!modalOpen) render(); }
   }
   setInterval(checkDay, 30000);
+  setTimeout(checkMango, 400);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkDay(); });
 
   // Đồng bộ khi mở app ở 2 tab cùng lúc (máy tính)
