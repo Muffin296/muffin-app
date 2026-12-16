@@ -4,7 +4,7 @@
   const M = window.MuffinRules;
   const R = M.RULES;
   const HALF_TXT = R.KHO_TIERS.map((x) => x.halfMin).join('/') + ' phút'; // giới hạn khi nuôi Heo Đất / đang nợ
-  const APP_VERSION = '1.22.0';
+  const APP_VERSION = '1.22.1';
   const KEY = 'muffin.state';
   const BK_KEY = 'muffin.backups';
   const THEME_KEY = 'muffin.theme';
