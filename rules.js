@@ -193,7 +193,7 @@
     ],
     /* ---------- Tăng tốc mua đồ (v1.16) ---------- */
     // Heo Đất: ghim 1 món muốn mua. Trong lúc nuôi, mỗi lần gửi Kho được thêm 30% (làm tròn xuống).
-    // Kho đủ giá món (hoặc mua món đó, hoặc ứng trước) thì Heo Đất xong, giữ thưởng. Huỷ thì Kho bị trừ lại phần thưởng.
+    // Kho đủ giá món (hoặc mua món đó, hoặc ứng trước) thì Heo Đất xong, giữ thưởng. Huỷ thì Kho bị trừ lại phần thưởng, Kho không đủ thì chưa huỷ được.
     HEO: { BONUS_PCT: 30 },
     // Đang nuôi Heo Đất hoặc đang nợ: giới hạn đổi phút giải trí theo KHO_TIERS[].halfMin: 60/75/90.
     // Ứng Trước: Kho từ nửa giá món trở lên thì nhận món ngay, phần thiếu thành nợ (lãi tính 1 lần lúc ứng).
@@ -672,7 +672,8 @@
   function cancelHeo(state, ctx) {
     if (!state.heo) return fail('Không có Heo Đất nào.');
     const s = clone(state);
-    const take = Math.min(s.kho, s.heo.bonus);
+    const take = s.heo.bonus;
+    if (s.kho < take) return fail('Kho còn thiếu ' + (take - s.kho) + ' Muffin để trả lại thưởng Heo Đất. Gửi thêm vào Kho rồi huỷ.');
     const entry = baseEntry('heoCancel', ctx); entry.heo = clone(s.heo); entry.take = take;
     s.kho -= take; s.heo = null;
     pushLog(s, entry);
@@ -1629,6 +1630,8 @@
       anchor: ds > 0 ? { count: ds, endDate: input.dayIncludesToday ? today : addDays(today, -1) } : null,
       claims: [],
       cycleBase: 0,
+      mango: [],
+      mangoChecked: null,
     };
     s.dayStreak.cycleBase = Math.max(0, n(input.cycles) - completedCycles(s));
     if (ds > 0) {

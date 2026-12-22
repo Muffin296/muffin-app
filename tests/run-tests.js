@@ -1251,6 +1251,22 @@ test('Xoài: dữ liệu cũ chưa có xoài vẫn mở được, Chu Kì đi qu
   assert.strictEqual(st2.count, 1); assert.strictEqual(st2.runStart, M.addDays(start, 76));
 });
 
+console.log('\n[v1.23] Sửa lỗi xoài và Heo Đất');
+test('Xoài: dùng và tự ăn được ngay sau khi nhập số dư, không cần mở lại app', () => {
+  const s = must(M.applySetup(fresh(), { dayStreak: 5, inventory: { mango: 1 } }, '2026-12-10'));
+  assert.deepStrictEqual(must(M.useItem(s, 'mango', ctx('2026-12-10 20:00'))).dayStreak.mango, ['2026-12-10']);
+  assert.deepStrictEqual(M.autoMango(s, ctx('2026-12-11 08:00')).eaten, ['2026-12-10']);
+});
+test('Heo Đất: Kho không đủ trả lại thưởng thì chưa huỷ được, gửi thêm thì huỷ được', () => {
+  let s = fresh(); s.muffin = 1000;
+  s = must(M.startHeo(s, 'wish', ctx('2026-12-10 08:00')));
+  s = must(M.deposit(s, 600, ctx('2026-12-10 08:01')));
+  s = must(M.buyItem(s, 'buy1m', ctx('2026-12-10 08:02')));
+  assert.strictEqual(s.kho, 3); assert.strictEqual(M.cancelHeo(s, ctx('2026-12-10 08:03')).ok, false);
+  s = must(M.deposit(s, 177, ctx('2026-12-10 08:04')));
+  assert.strictEqual(must(M.cancelHeo(s, ctx('2026-12-10 08:05'))).kho, 0);
+});
+
 /* ================================================================ */
 if (process.argv.includes('--table')) {
   console.log('\nBẢNG ĐỐI CHIẾU');

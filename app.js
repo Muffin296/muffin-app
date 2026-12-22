@@ -4,7 +4,7 @@
   const M = window.MuffinRules;
   const R = M.RULES;
   const HALF_TXT = R.KHO_TIERS.map((x) => x.halfMin).join('/') + ' phút'; // giới hạn khi nuôi Heo Đất / đang nợ
-  const APP_VERSION = '1.22.1';
+  const APP_VERSION = '1.23.0';
   const KEY = 'muffin.state';
   const BK_KEY = 'muffin.backups';
   const THEME_KEY = 'muffin.theme';
@@ -111,6 +111,14 @@
       keep = list.slice(0, 1);
       try { localStorage.setItem(BK_KEY, JSON.stringify(keep)); return true; } catch (e2) { return false; }
     }
+  }
+
+  // Sao lưu trước thao tác phá hủy; không lưu được thì hỏi lại. false = dừng thao tác
+  async function backupFirst(reason) {
+    return autoBackup(reason) || confirmBox({
+      title: 'Không tự sao lưu được', danger: true, okLabel: 'Vẫn tiếp tục', cancelLabel: 'Dừng lại',
+      html: '<p>Bộ nhớ đầy hoặc bị chặn. Nên dừng lại và <b>Xuất JSON</b> trong Cài đặt trước, vì làm tiếp sẽ không khôi phục được.</p>',
+    });
   }
 
   /* ================= Giao diện sáng / tối ================= */
@@ -388,7 +396,7 @@
     const total = M.dayTotal(day);
     const st = M.computeDayStreak(state, t);
     const fi = M.funConvertInfo(state, t);
-    let h = topMain('Hôm nay', weekdayLong(t) + ', ' + fmtShort(t), goBtn('stats', ICON.stats, 'Thống kê') + goBtn('settings', ICON.settings, 'Cài đặt'));
+    let h = topMain('Hôm nay', weekdayLong(t) + ', ' + fmtShort(t), goBtn('stats', ICON.stats, 'Thống kê') + (M.needsBackupReminder(state, Date.now()) ? goBtn('settings', ICON.settings + '<i class="nb"></i>', 'Cài đặt, nên xuất bản sao lưu') : goBtn('settings', ICON.settings, 'Cài đặt')));
     if (!state.meta.setupDone && !state.meta.welcomeDismissed) {
       h += '<section class="card welcome"><h3>Chào mừng tới Muffin</h3><p>Có Muffin, Kho hay chuỗi từ bản cũ thì nhập trước nhé.</p>' +
         '<div class="btn-row"><button type="button" class="btn pri" data-act="go" data-view="setup">Nhập số dư</button><button type="button" class="btn" data-act="dismiss-welcome">Bắt đầu từ 0</button></div></section>';
@@ -779,7 +787,9 @@
   async function doHeoCancel() {
     const hi = M.heoInfo(state);
     if (!hi) return;
-    const take = Math.min(state.kho, hi.bonus);
+    const take = hi.bonus;
+    const chk = M.cancelHeo(state, ctx());
+    if (!chk.ok) return toast(chk.error, 'error', null, 6000);
     const yes = await confirmBox({
       title: 'Huỷ Heo Đất?', danger: true, okLabel: 'Huỷ Heo Đất', cancelLabel: 'Giữ',
       html: take ? '<p>Kho bị trừ lại <b>' + take + '</b> Muffin thưởng đã nhận.</p>' : '<p>Chưa có thưởng nào nên không bị trừ gì.</p>',
@@ -1237,7 +1247,7 @@
       tbl(R.HABIT_COUNT_REWARDS.map((m) => [m.at + ' lần', esc(M.rewardText(m.reward))])) + '</section>' +
       '<section class="card"><h3>7. Nhận thưởng</h3><ul>' +
       '<li>Mỗi mốc nhận được 1 lần trong một lượt chuỗi (với Chuỗi ngày là 1 lần mỗi chu kì). Chuỗi đứt rồi đạt lại thì được nhận lại.</li>' +
-      '<li>Thưởng phút → Quỹ giải trí. Thưởng là món → Túi đồ. Muffin từ hộp → Muffin thường.</li>' +
+      '<li>Thưởng là món → Túi đồ. Thưởng Muffin (hộp, mốc chuỗi, mục tiêu) → Muffin thường.</li>' +
       '<li><b>Phân rã</b> (nút mũi tên vòng cạnh nút Dùng ở Túi đồ): đổi 1 món ngược lại thành Muffin, vào Kho <b>' + R.SALVAGE.KHO_PCT + '%</b> giá hoặc Muffin thường <b>' + R.SALVAGE.MUFFIN_PCT + '%</b> giá (làm tròn xuống). Không tính vào mốc gửi Kho, không có thưởng Heo Đất. Món đang ứng trước chưa trả xong thì chưa phân rã được.</li></ul></section>' +
       '<section class="card"><h3>8. Mục tiêu, nhật ký, sao lưu</h3><ul>' +
       '<li><b>Mục tiêu</b>: mỗi ngày thêm bao nhiêu mục cũng được. Chọn ngày ở dải ngày để sửa mục tiêu của hôm nay và ' + (R.GOAL_PLAN_DAYS - 1) + ' ngày tới. Chỉ tick được mục tiêu của hôm nay. Nút đồng hồ ở góc trên để xem lại mục tiêu 60 ngày gần nhất.</li>' +
@@ -1247,7 +1257,7 @@
       '<li>Mọi hành động đều vào Nhật ký; có Hoàn tác và xóa từng bản ghi (tự cộng/trừ lại điểm).</li>' +
       '<li>Dữ liệu chỉ nằm trên máy này. Nên Xuất JSON ít nhất mỗi tuần (ở Cài đặt).</li></ul></section>' +
       '<section class="card"><h3>9. Tăng tốc mua đồ</h3><ul>' +
-      '<li><b>Heo Đất</b> (Cửa hàng → Tăng tốc, hoặc bấm món chưa đủ Muffin): ghim 1 món. Mỗi lần gửi Kho được thêm <b>' + R.HEO.BONUS_PCT + '%</b> (làm tròn xuống). Đổi lại giới hạn đổi phút giải trí còn ' + HALF_TXT + '. Kho đủ giá, mua món đó hoặc ứng trước thì Heo Đất xong, giữ thưởng. Huỷ giữa chừng thì Kho bị trừ lại phần thưởng đã nhận.</li>' +
+      '<li><b>Heo Đất</b> (Cửa hàng → Tăng tốc, hoặc bấm món chưa đủ Muffin): ghim 1 món. Mỗi lần gửi Kho được thêm <b>' + R.HEO.BONUS_PCT + '%</b> (làm tròn xuống). Đổi lại giới hạn đổi phút giải trí còn ' + HALF_TXT + '. Kho đủ giá, mua món đó hoặc ứng trước thì Heo Đất xong, giữ thưởng. Huỷ giữa chừng thì Kho bị trừ lại phần thưởng đã nhận; Kho không đủ thì gửi thêm rồi mới huỷ được.</li>' +
       '<li><b>Ứng trước</b> (bấm món chưa đủ Muffin): Kho có từ nửa giá món thì nhận món ngay, Kho dùng hết, phần thiếu thành nợ. Tự chọn kỳ hạn: ' + R.LOAN.TERMS.map((x) => x.days + ' ngày lãi ' + pctTxt(x.pct)).join(', ') + ' (lãi tính 1 lần lúc ứng).</li>' +
       '<li>Trong lúc nợ: <b>50% Muffin kiếm được</b> (ghi phút, hộp, thưởng) tự trả nợ; muốn trả thêm thì bấm Trả. Muffin trả nợ trong ngày tính vào ' + R.DAILY_KHO_MIN + ' Muffin gửi Kho. Giới hạn đổi phút giải trí còn ' + HALF_TXT + '. Mỗi lúc chỉ 1 khoản nợ, đang nợ không nuôi Heo Đất.</li>' +
       '<li>Trả xong đúng hạn: lần ứng sau lãi giảm 1 bậc. Quá hạn: mỗi tuần cộng thêm <b>' + R.LOAN.LATE_PCT_PER_WEEK + '%</b> khoản nợ, khoá đổi phút giải trí tới khi trả xong, và ' + R.LOAN.BAN_DAYS + ' ngày sau khi trả xong mới được ứng lại.</li>' +
@@ -1470,7 +1480,7 @@
         const hb = state.habits.find((x) => x.id === el.dataset.id);
         if (!hb) break;
         const yes = await confirmBox({ title: 'Xóa thói quen?', html: '<p>Xóa “<b>' + esc(hb.name) + '</b>” và ' + (M.isCountHabit(hb) ? M.habitCount(hb) + ' lần đã làm' : 'chuỗi ' + M.computeHabitStreak(hb, t).count + ' ngày') + ' của nó. Phần thưởng đã nhận vẫn giữ.</p><p class="muted">App tự sao lưu trước khi xóa.</p>', okLabel: 'Xóa', danger: true });
-        if (yes) { autoBackup('Trước khi xóa thói quen “' + hb.name + '”'); commit(M.removeHabit(state, hb.id)); toast('Đã xóa thói quen', 'info'); }
+        if (yes && await backupFirst('Trước khi xóa thói quen “' + hb.name + '”')) { commit(M.removeHabit(state, hb.id)); toast('Đã xóa thói quen', 'info'); }
         break;
       }
       case 'goal-day': ui.goalDate = el.dataset.date; render(); break;
@@ -1520,7 +1530,7 @@
         if (!yes) break;
         try {
           const data = M.migrate(b.data, Date.now());
-          autoBackup('Trước khi khôi phục bản sao');
+          if (!await backupFirst('Trước khi khôi phục bản sao')) break;
           state = M.pruneGoalDays(data, t); save(); render(); toast('Đã khôi phục', 'success');
         } catch (e) { toast('Bản sao lưu bị lỗi: ' + e.message, 'error'); }
         break;
@@ -1528,7 +1538,7 @@
       case 'reset': {
         const yes = await confirmBox({ title: 'Reset toàn bộ dữ liệu?', html: '<p>Mọi Muffin, Kho, chuỗi, thói quen, túi đồ và nhật ký sẽ bị xóa khỏi máy này.</p><p class="muted">App tự sao lưu trước (khôi phục được trong Cài đặt). Nên Xuất JSON trước cho chắc.</p>', okLabel: 'Reset', danger: true });
         if (!yes) break;
-        autoBackup('Trước khi reset');
+        if (!await backupFirst('Trước khi reset')) break;
         const keepExport = state.meta.lastExport;
         state = M.createInitialState(Date.now());
         state.meta.lastExport = keepExport;
@@ -1598,7 +1608,7 @@
       okLabel: 'Lưu số dư',
     });
     if (!yes) return;
-    autoBackup('Trước khi nhập số dư ban đầu');
+    if (!await backupFirst('Trước khi nhập số dư ban đầu')) return;
     state = res.state; save();
     go('today');
     toast('Đã lưu số dư ban đầu', 'success');
@@ -1679,7 +1689,7 @@
       okLabel: 'Nhập dữ liệu',
     });
     if (!yes) return;
-    autoBackup('Trước khi nhập JSON');
+    if (!await backupFirst('Trước khi nhập JSON')) return;
     state = M.pruneGoalDays(s, todayKey()); save(); go('today');
     toast('Đã nhập dữ liệu', 'success');
   });

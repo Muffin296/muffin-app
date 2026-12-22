@@ -89,10 +89,11 @@ svg { flex: none; display: block; }
 .top .ibs { display: flex; gap: 8px; }
 .ib {
   width: 44px; height: 44px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); color: var(--ink);
-  display: inline-grid; place-items: center; flex: none; padding: 0;
+  display: inline-grid; place-items: center; flex: none; padding: 0; position: relative;
 }
 .ib svg { width: 21px; height: 21px; }
 .ib:active { transform: scale(.95); }
+.ib .nb { position: absolute; top: 7px; right: 7px; width: 9px; height: 9px; border-radius: 50%; background: #F43F5E; }
 .ib.plain { background: transparent; border-color: transparent; color: var(--muted); width: 40px; height: 40px; }
 .ib.plain svg { width: 19px; height: 19px; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 16px; }
