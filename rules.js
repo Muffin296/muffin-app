@@ -164,8 +164,6 @@
     LATE_LOG_MINUTES: 90, // 0h tới trước 1:30 sáng được chọn ghi phút (và mở hộp) cho hôm qua; cũng là giờ tự ăn Xoài
     // Mỗi lần ghi tối đa 600 phút.
     MAX_MINUTES_PER_ENTRY: 600,
-    // Nhắc sao lưu nếu quá 7 ngày chưa xuất JSON.
-    BACKUP_REMIND_DAYS: 7,
     // Chu Kì: mỗi lần Chuỗi Ngày đi hết 75 ngày thì Chu Kì +1,
     // ngày thứ 76 quay về ngày 1 và các mốc thưởng 5 → 75 nhận lại được.
     DAY_STREAK_CYCLE_DAYS: 75,
@@ -1715,11 +1713,6 @@
     return { earned: earned, spent: spent };
   }
 
-  function needsBackupReminder(state, now) {
-    const last = state.meta.lastExport || state.createdAt;
-    return now - last > RULES.BACKUP_REMIND_DAYS * DAY_MS;
-  }
-
   return {
     RULES, CATS, CAT_LABEL, CAT_SHORT, SHOP_GROUPS, ITEM, SCHEMA_VERSION,
     dateKey, addDays, daysBetween, parsePositiveInt, dayTotal, lateYesterday, boxDay, goalDayKey,
@@ -1732,6 +1725,6 @@
     addTasks, editTask, removeTask, addTasksToDay,
     deleteEntry, undoLast, describeEntry, rewardText,
     startHeo, cancelHeo, heoInfo, loanQuote, takeLoan, payLoan, loanInfo, startSprint, sprintInfo, claimSprint,
-    applySetup, exportData, importData, statsRange, funStatsRange, setStreakMin, streakMinFor, streakMinutes, funLimits, funAppLimit, statsAllTime, needsBackupReminder,
+    applySetup, exportData, importData, statsRange, funStatsRange, setStreakMin, streakMinFor, streakMinutes, funLimits, funAppLimit, statsAllTime,
   };
 });

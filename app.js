@@ -4,7 +4,7 @@
   const M = window.MuffinRules;
   const R = M.RULES;
   const HALF_TXT = R.KHO_TIERS.map((x) => x.halfMin).join('/') + ' phút'; // giới hạn khi nuôi Heo Đất / đang nợ
-  const APP_VERSION = '1.23.0';
+  const APP_VERSION = '1.23.1';
   const KEY = 'muffin.state';
   const BK_KEY = 'muffin.backups';
   const THEME_KEY = 'muffin.theme';
@@ -396,7 +396,7 @@
     const total = M.dayTotal(day);
     const st = M.computeDayStreak(state, t);
     const fi = M.funConvertInfo(state, t);
-    let h = topMain('Hôm nay', weekdayLong(t) + ', ' + fmtShort(t), goBtn('stats', ICON.stats, 'Thống kê') + (M.needsBackupReminder(state, Date.now()) ? goBtn('settings', ICON.settings + '<i class="nb"></i>', 'Cài đặt, nên xuất bản sao lưu') : goBtn('settings', ICON.settings, 'Cài đặt')));
+    let h = topMain('Hôm nay', weekdayLong(t) + ', ' + fmtShort(t), goBtn('stats', ICON.stats, 'Thống kê') + goBtn('settings', ICON.settings, 'Cài đặt'));
     if (!state.meta.setupDone && !state.meta.welcomeDismissed) {
       h += '<section class="card welcome"><h3>Chào mừng tới Muffin</h3><p>Có Muffin, Kho hay chuỗi từ bản cũ thì nhập trước nhé.</p>' +
         '<div class="btn-row"><button type="button" class="btn pri" data-act="go" data-view="setup">Nhập số dư</button><button type="button" class="btn" data-act="dismiss-welcome">Bắt đầu từ 0</button></div></section>';

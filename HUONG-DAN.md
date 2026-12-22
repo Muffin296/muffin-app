@@ -54,7 +54,7 @@
 ### ⚠️ Lưu ý quan trọng về dữ liệu
 
 - App trên Màn hình chính có **bộ nhớ riêng, tách khỏi tab Safari**. Dữ liệu nhập trong Safari sẽ **không** xuất hiện trong app đã cài → hãy nhập số dư **bên trong app đã cài**.
-- Dữ liệu chỉ nằm trên iPhone. Thỉnh thoảng vào **Cài đặt → Xuất JSON** để lưu bản sao vào app **Tệp** hoặc gửi qua **Zalo**. Quá 7 ngày chưa xuất thì nút Cài đặt ở màn Hôm nay có chấm đỏ.
+- Dữ liệu chỉ nằm trên iPhone. Thỉnh thoảng vào **Cài đặt → Xuất JSON** để lưu bản sao vào app **Tệp** hoặc gửi qua **Zalo**.
 - Đổi máy / lỡ xóa app: cài lại rồi **Cài đặt → Nhập JSON**, chọn file đã sao lưu.
 - Xóa app khỏi Màn hình chính = xóa luôn dữ liệu. Nhớ Xuất JSON trước.
 

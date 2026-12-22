@@ -68,13 +68,6 @@ async function main() {
     await open('shop');
     same(await js("(() => { const f = document.querySelector('.filt'); return f.scrollWidth <= f.clientWidth; })()"), true, 'Vừa khung');
   });
-  await check('Chấm nhắc sao lưu: hiện khi quá 7 ngày, tắt khi vừa xuất', async () => {
-    await open('today');
-    same(await js("document.querySelectorAll('.ib .nb').length"), 1, 'Số chấm');
-    await js("(() => { const s = window.__muffin.state; s.meta.lastExport = Date.now(); location.hash = 'shop'; })()");
-    await sleep(100); await js("location.hash = 'today'"); await sleep(100);
-    same(await js("document.querySelectorAll('.ib .nb').length"), 0, 'Số chấm');
-  });
   await check('Bộ nhớ đầy: reset hỏi lại, chọn Dừng lại thì dữ liệu còn nguyên', async () => {
     await open('settings');
     const before = await js('JSON.stringify(window.__muffin.state)');
